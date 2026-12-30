@@ -1,0 +1,65 @@
+name: Phase 1 PostgreSQL foundation tests
+
+on:
+  push:
+    branches:
+      - "phase-1/foundation"
+      - "phase-*/**"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: business_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d business_os_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Bootstrap Supabase auth test shim
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1 <<'SQL'
+          create role authenticated nologin;
+          create schema auth;
+          create table auth.users (id uuid primary key);
+          create or replace function auth.uid()
+          returns uuid language sql stable
+          as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+          grant usage on schema auth to authenticated;
+          grant execute on function auth.uid() to authenticated;
+          SQL
+      - name: Apply schema migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for migration in supabase/migrations/*.sql; do
+            echo Applying $migration
+            psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1 -f $migration
+          done
+      - name: Run tenant isolation and booking tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1 \
+            -f supabase/tests/rls_and_booking.sql
+      - name: Verify concurrent protein booking serialization
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/tests/concurrent_protein_booking.sh
