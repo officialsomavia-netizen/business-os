@@ -23,7 +23,7 @@ Deno.serve(async(request)=>{
    const phoneNumberId=connection.external_account_id;
    if(!accessToken||!graphVersion||!phoneNumberId||!customer?.phone_e164)throw new Error("WHATSAPP_CONFIGURATION_INCOMPLETE");
    if(message.content_type!=="text"||!message.body)throw new Error("UNSUPPORTED_MESSAGE_CONTENT");
-   const{data:lastInbound}=await db.from("messages").select("created_at").eq("tenant_id",job.tenant_id).eq("conversation_id",conversation.id).eq("direction","inbound").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   const{data:lastInbound}=await db.from("messages").select("created_at").eq("tenant_id",job.tenant_id).eq("conversation_id",message.conversation_id).eq("direction","inbound").order("created_at",{ascending:false}).limit(1).maybeSingle();
    const withinWindow=lastInbound&&Date.now()-new Date(lastInbound.created_at).getTime()<24*60*60*1000;
    let sendPayload:Record<string,unknown>;
    if(withinWindow){sendPayload={messaging_product:"whatsapp",recipient_type:"individual",to:String(customer.phone_e164).replace(/^\\+/,""),type:"text",text:{preview_url:false,body:message.body}};}
