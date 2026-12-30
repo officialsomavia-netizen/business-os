@@ -1,4 +1,5 @@
-/// <reference lib="deno.ns" />\nimport { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+/// <reference lib="deno.ns" />
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 type ToolCall = { id: string; function: { name: string; arguments: string } };
 type Slot = { starts_at: string; ends_at: string; staff_id: string; staff_name: string };
