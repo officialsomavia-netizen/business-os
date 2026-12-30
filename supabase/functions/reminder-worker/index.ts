@@ -13,7 +13,7 @@ Deno.serve(async(request)=>{
   try{
    const{data:appointment,error:appointmentError}=await db.from("appointments").select("id,status,starts_at,tenant_id,customers(full_name,phone_e164),services(name),tenants(name,timezone)").eq("tenant_id",job.tenant_id).eq("id",job.appointment_id).single();
    if(appointmentError||!appointment)throw new Error("APPOINTMENT_NOT_FOUND");
-   if(!["pending","confirmed"].includes(appointment.status)){
+   if(appointment.status!=="confirmed"){
     await db.rpc("cancel_claimed_reminder_job",{p_job_id:job.id});cancelled++;continue;
    }
    const{data:connection,error:connectionError}=await db.from("channel_connections").select("id,channel,external_account_id,credential_secret_name,status").eq("tenant_id",job.tenant_id).eq("channel","whatsapp").eq("status","active").limit(1).maybeSingle();
