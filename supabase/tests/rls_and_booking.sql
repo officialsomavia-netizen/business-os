@@ -302,6 +302,8 @@ begin
   select count(*) into owner_count from public.memberships
     where tenant_id = new_id and user_id = auth.uid() and role = 'owner' and status = 'active';
   if owner_count <> 1 then raise exception 'TENANT_BOOTSTRAP_OWNER_MEMBERSHIP_FAILED'; end if;
+  select count(*) into owner_count from public.business_hours where tenant_id=new_id;
+  if owner_count <> 7 then raise exception 'TENANT_DEFAULT_BUSINESS_HOURS_MISSING: %',owner_count; end if;
 end $$;
 reset role;
 select 'phase1_schema_tests_passed' as result;
