@@ -3,7 +3,7 @@ export const dynamic="force-dynamic";
 export default async function CalendarPage(){let s;try{s=await createSupabaseServerClient();}catch{return <main className="center-screen"><div className="setup-card"><h1>إعداد Supabase مطلوب</h1></div></main>;}
  const{data:{user}}=await s.auth.getUser();if(!user)redirect("/login");const{membership:membership}=await getTenantContext(s,user.id);if(!membership)redirect("/onboarding");const tenantId=membership.tenant_id;const tenant=Array.isArray(membership.tenants)?membership.tenants[0]:membership.tenants;const{start,end}=zonedDayRange(new Date(),tenant?.timezone??"Africa/Casablanca",7);
  const[{data:appointments},{data:customers},{data:services},{data:staff}]=await Promise.all([
- s.from("appointments").select("id,service_id,staff_id,starts_at,ends_at,status,price_amount,customers(full_name),services(name,is_protein),staff(display_name)").eq("tenant_id",tenantId).gte("starts_at",start.toISOString()).lt("starts_at",end.toISOString()).order("starts_at").limit(200),
+ s.from("appointments").select("id,service_id,staff_id,starts_at,ends_at,status,price_amount,customers(full_name),services(name,is_protein),staff(display_name)").eq("tenant_id",tenantId).gte("starts_at",start).lt("starts_at",end).order("starts_at").limit(200),
  s.from("customers").select("id,full_name").eq("tenant_id",tenantId).order("full_name").limit(300),
  s.from("services").select("id,name,price_type,price_amount,is_protein").eq("tenant_id",tenantId).eq("is_active",true).order("name"),
  s.from("staff").select("id,display_name").eq("tenant_id",tenantId).eq("is_active",true).order("display_name")
