@@ -42,3 +42,6 @@ verify_jwt = false
 
 [functions.ai-retry-worker]
 verify_jwt = false
+
+[functions.verify-whatsapp-connection]
+verify_jwt = true
