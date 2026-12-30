@@ -20,7 +20,7 @@ python -W default test.py
 ```
 Result: 15 tests passed, 0 failed. No ResourceWarnings were reported in that run.
 
-This is a regression baseline for the legacy prototype only. It is not a security audit, production readiness assessment, or proof that every UI workflow works.
+GitHub Actions also ran the preserved archive test suite on the Phase 0 pull request: job completed successfully. This validates reproducibility of the historical tests in CI; it does not establish security or production readiness.
 
 ## Preservation rules
 1. Never overwrite or delete `legacy/v2/business-os-v2.zip`.
@@ -34,6 +34,9 @@ This is a regression baseline for the legacy prototype only. It is not a securit
 - [x] Create a baseline branch from the initial main commit.
 - [x] Preserve the uploaded V2 archive.
 - [x] Record architecture risks and implementation roadmap.
-- [ ] Add automated CI for the legacy test suite.
-- [ ] Decide target architecture after checking current free-tier and operational constraints.
-- [ ] Establish a reviewed security and data migration plan before implementation.
+- [x] Add automated CI for the legacy test suite; GitHub Actions passed.
+- [x] Compare current managed backend options and document a reversible initial choice.
+- [x] Establish a security and data migration plan before implementation.
+
+## Exit status
+Phase 0 baseline and safety work is complete. Merge this reviewed baseline before branching Phase 1 from the new baseline. No application deployment is implied.
