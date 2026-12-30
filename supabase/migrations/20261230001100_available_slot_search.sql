@@ -16,11 +16,11 @@ begin
  if auth.uid() is null or not public.has_tenant_access(p_tenant_id) then
   raise exception 'TENANT_ACCESS_DENIED' using errcode='42501';
  end if;
- if p_interval_minutes not between 5 and 120 then raise exception 'INVALID_SLOT_INTERVAL' using errcode='22023'; end if;
+ if p_interval_minutes is null or p_interval_minutes not between 5 and 120 then raise exception 'INVALID_SLOT_INTERVAL' using errcode='22023'; end if;
  select * into svc from public.services where tenant_id=p_tenant_id and id=p_service_id and is_active;
  if not found then raise exception 'SERVICE_NOT_AVAILABLE' using errcode='P0001'; end if;
  if svc.is_protein then
-  if p_protein_duration_minutes not between 120 and 240 then raise exception 'PROTEIN_DURATION_INVALID' using errcode='P0001'; end if;
+  if p_protein_duration_minutes is null or p_protein_duration_minutes not between 120 and 240 then raise exception 'PROTEIN_DURATION_INVALID' using errcode='P0001'; end if;
   duration:=p_protein_duration_minutes;
  else
   if p_protein_duration_minutes is not null then raise exception 'DURATION_OVERRIDE_NOT_ALLOWED' using errcode='P0001'; end if;
