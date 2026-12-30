@@ -37,7 +37,7 @@ begin
  end if;
  insert into public.messages(tenant_id,conversation_id,direction,sender_type,body,content_type,delivery_status,idempotency_key)
  values(new.tenant_id,conv.id,'outbound','system',body_text,'text','queued',
-   'appointment-notice:'||new.id::text||':'||event_kind||':'||extract(epoch from now())::bigint::text)
+   'appointment-notice:'||new.id::text||':'||event_kind||':'||gen_random_uuid()::text)
  returning id into msg_id;
  insert into public.outbound_message_jobs(tenant_id,message_id,status,available_at)
  values(new.tenant_id,msg_id,'queued',now())
