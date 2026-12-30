@@ -38,7 +38,7 @@ jobs:
           psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1 <<'SQL'
           create role authenticated nologin;\n          create role service_role nologin bypassrls;
           create schema auth;
-          create table auth.users (id uuid primary key);
+          create table auth.users (id uuid primary key, email text);
           create or replace function auth.uid()
           returns uuid language sql stable
           as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
