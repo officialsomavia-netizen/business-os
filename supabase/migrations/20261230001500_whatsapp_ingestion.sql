@@ -42,6 +42,7 @@ begin
  values(p_tenant_id,customer_id,p_channel_connection_id,'whatsapp',p_sender_phone_e164,'open',p_received_at)
  on conflict(tenant_id,channel,external_thread_id) where external_thread_id is not null
  do update set last_message_at=greatest(coalesce(public.conversations.last_message_at,excluded.last_message_at),excluded.last_message_at),
+               state=case when public.conversations.state in ('resolved','archived') then 'open' else public.conversations.state end,
                updated_at=now()
  returning id into conv_id;
 
