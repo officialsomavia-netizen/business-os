@@ -1,13 +1,14 @@
 # Supabase development foundation
 
-This directory contains the first PostgreSQL migration and integration tests for Business OS.
+This directory contains the PostgreSQL schema, trusted booking commands, and disposable-database integration tests for the Business OS foundation.
 
 ## Prerequisites
+
 - Docker Desktop / Docker Engine
 - Supabase CLI
-- Node.js is not required to apply the database migration itself.
 
 ## Local database
+
 From the repository root:
 
 ```bash
@@ -16,33 +17,35 @@ supabase db reset
 supabase status
 ```
 
-The migration is applied from `supabase/migrations/`. Do not create or edit production schema manually in the dashboard; commit every schema change as a migration.
+Migrations are applied in filename order from `supabase/migrations/`. Treat migrations as the source of truth; do not make undocumented production schema changes in the dashboard.
 
-## What this migration establishes
-- Tenant, membership, service, staff, staff-skill, customer and appointment tables.
-- Composite tenant-aware foreign keys for core business records.
-- Row Level Security policies based on active membership and authenticated identity.
-- A first-tenant onboarding function that creates the caller as owner.
-- Transaction-scoped booking serialization per tenant.
-- Six-hour protein start-to-start gap across all employees.
-- Staff overlap and configurable salon concurrent-client capacity checks.
-- Append-only audit event table.
+## Foundation guarantees
 
-## Tests
-GitHub Actions runs the migration against a disposable PostgreSQL 16 database using a minimal Supabase Auth shim. It verifies basic cross-tenant read/write denial, tenant bootstrap, protein spacing and capacity behavior.
+- Tenant-scoped core records with composite tenant-aware foreign keys.
+- Row Level Security based on active membership and `auth.uid()`.
+- First-tenant onboarding creates the authenticated caller as owner.
+- Booking writes are exposed through `create_booking`, `reschedule_booking`, and `cancel_booking` RPCs.
+- Authenticated clients cannot directly insert, update, or delete appointment rows or directly append audit events.
+- Fixed service prices and ordinary service durations are derived from the database service record.
+- Variable/starting-at prices require an owner or manager quote; starting-at quotes cannot be below the configured floor.
+- Protein duration is bounded to 120–240 minutes and protein starts must be at least six hours apart across the entire tenant, regardless of employee.
+- Staff must be active; where a service has explicit skill assignments, only assigned staff can perform it.
+- Business hours, salon capacity, and same-staff overlap are enforced in the database.
+- Booking creation, rescheduling, and cancellation write append-only audit events in the same transaction.
+- Booking validation takes a transaction-scoped per-tenant advisory lock to serialize competing writes.
 
-Local equivalent (after starting a local Supabase stack) can be run with:
+## Integration tests
+
+GitHub Actions applies every migration to a disposable PostgreSQL 16 instance with a minimal Supabase Auth shim, then runs `supabase/tests/rls_and_booking.sql`. Tests cover tenant read/write isolation, direct-write denial, server-derived prices/durations, protein spacing and rescheduling, capacity, cancellations, business hours, staff eligibility, pricing boundaries, audit writes, and tenant bootstrap.
+
+Run the same disposable SQL test manually only against a throwaway PostgreSQL database after applying the migrations:
 
 ```bash
-supabase db reset
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_and_booking.sql
 ```
 
-The dedicated SQL test file is also available at `supabase/tests/rls_and_booking.sql`; it expects a disposable database and must never be run against real customer data.
+Never run this fixture test against real customer data.
 
-## Current limitations — not pilot-ready yet
-- The schema is an initial foundation, not the full authorization matrix.
-- Appointment validation does not yet enforce business opening hours, staff service skills or holiday schedules.
-- The application/API layer, UI, invitation flow, secure account recovery, full audit-event write path and production secret handling are not yet implemented.
-- Concurrent race tests using two independent sessions are still required.
-- No production Supabase project or customer data has been provisioned.
-- Do not expose a local stack or use this migration with real customer data until the remaining security and acceptance gates pass.
+## Explicit non-goals / remaining production gates
+
+This phase is the database foundation, not the complete SaaS or a production deployment. The API/UI, invitation and recovery flows, full role matrix, staff self-service permissions, concurrency tests with independent database sessions, backup/restore drill, monitoring, and production secret configuration remain separate gates. Do not onboard real customers or store production personal data until those gates are completed and reviewed.
