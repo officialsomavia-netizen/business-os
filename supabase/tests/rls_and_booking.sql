@@ -355,6 +355,20 @@ where appointment_id in (
 -- AI outbox access is restricted to the server-side service role.
 set role service_role;
 set request.jwt.claim.sub = '';
+set request.jwt.claim.role = 'service_role';
+do $
+declare booking_id uuid;
+begin
+  booking_id:=public.create_booking_from_conversation(
+    '10000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    '30000000-0000-0000-0000-000000000004',
+    '2027-01-11 14:00+00',null);
+  if not exists(select 1 from public.appointments where id=booking_id and price_amount=20 and created_by is null) then
+    raise exception 'AI_BOOKING_COMMAND_FAILED';
+  end if;
+end $;
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Automated reply','ai-message-1');
