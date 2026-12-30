@@ -22,10 +22,18 @@ Deno.serve(async(request)=>{
    const phoneNumberId=connection.external_account_id;
    if(!accessToken||!graphVersion||!phoneNumberId||!customer?.phone_e164)throw new Error("WHATSAPP_CONFIGURATION_INCOMPLETE");
    if(message.content_type!=="text"||!message.body)throw new Error("UNSUPPORTED_MESSAGE_CONTENT");
+   const{data:lastInbound}=await db.from("messages").select("created_at").eq("tenant_id",job.tenant_id).eq("conversation_id",conversation.id).eq("direction","inbound").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   const withinWindow=lastInbound&&Date.now()-new Date(lastInbound.created_at).getTime()<24*60*60*1000;
+   let sendPayload:Record<string,unknown>;
+   if(withinWindow){sendPayload={messaging_product:"whatsapp",recipient_type:"individual",to:String(customer.phone_e164).replace(/^\\+/,""),type:"text",text:{preview_url:false,body:message.body}};}
+   else{
+    const templateName=Deno.env.get("WHATSAPP_OUTBOUND_TEMPLATE_NAME"),language=Deno.env.get("WHATSAPP_TEMPLATE_LANGUAGE");
+    if(!templateName||!language)throw new Error("WHATSAPP_TEMPLATE_REQUIRED_OUTSIDE_24H");
+    sendPayload={messaging_product:"whatsapp",recipient_type:"individual",to:String(customer.phone_e164).replace(/^\\+/,""),type:"template",template:{name:templateName,language:{code:language},components:[{type:"body",parameters:[{type:"text",text:String(message.body).slice(0,1024)}]}]}};
+   }
    const response=await fetch("https://graph.facebook.com/"+graphVersion+"/"+phoneNumberId+"/messages",{
     method:"POST",headers:{"Authorization":"Bearer "+accessToken,"Content-Type":"application/json"},
-    body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:String(customer.phone_e164).replace(/^\\+/,""),type:"text",text:{preview_url:false,body:message.body}}),
-    signal:AbortSignal.timeout(20000)
+    body:JSON.stringify(sendPayload),signal:AbortSignal.timeout(20000)
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error("WHATSAPP_HTTP_"+response.status);
