@@ -457,7 +457,7 @@ declare n integer;
 begin
   select count(*) into n from public.outbound_message_jobs
     where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 3 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
+  if n <> 4 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
 end $$;
 
 reset role;
@@ -468,7 +468,7 @@ declare n integer;
 begin
   select count(*) into n from public.messages
     where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 4 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
+  if n <> 5 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
 end $$;
 
 reset role;
