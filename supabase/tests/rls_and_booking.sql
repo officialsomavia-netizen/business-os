@@ -17,7 +17,6 @@ insert into public.memberships(tenant_id,user_id,role) values
 
 insert into public.services(id,tenant_id,name,price_amount,price_type,duration_minutes,is_protein) values
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Protein',1000,'starting_at',180,true),
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Protein',1000,'starting_at',180,true),
  ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Cut',20,'fixed',60,false),
  ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','Beta cut',20,'fixed',60,false),
  ('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Tefran',50,'fixed',60,false);
@@ -198,7 +197,7 @@ begin
     perform public.create_booking(
       '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
       '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000004',
-      '2027-01-11 20:00+00',180,900);
+      '2027-01-13 14:00+00',180,900);
     raise exception 'PRICE_FLOOR_CHECK_WAS_NOT_ENFORCED';
   exception when sqlstate 'P0001' then
     get stacked diagnostics msg = message_text;
