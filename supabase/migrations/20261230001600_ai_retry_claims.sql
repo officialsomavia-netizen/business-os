@@ -11,7 +11,7 @@ begin
  return query
  with candidates as(
   select id from public.ai_conversation_runs
-  where (status='failed' and attempts<8 and finished_at<=now()+make_interval(secs=>-least(3600,30*(2^least(attempts,7))::integer)))
+  where (status='failed' and attempts<8 and finished_at+make_interval(secs=>least(3600,30*(2^least(attempts,7))::integer))<=now())
      or (status='processing' and locked_at<now()-interval '5 minutes')
   order by started_at,id
   for update skip locked
