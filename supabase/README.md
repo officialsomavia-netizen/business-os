@@ -32,6 +32,7 @@ Migrations are applied in filename order from `supabase/migrations/`. Treat migr
 - Staff must be active; where a service has explicit skill assignments, only assigned staff can perform it.
 - Business hours, salon capacity, and same-staff overlap are enforced in the database.
 - Booking creation, rescheduling, and cancellation write append-only audit events in the same transaction.
+- A tenant cannot lose its final active owner through membership deletion, demotion, or suspension.
 - Booking validation takes a transaction-scoped per-tenant advisory lock to serialize competing writes.
 
 ## Integration tests
