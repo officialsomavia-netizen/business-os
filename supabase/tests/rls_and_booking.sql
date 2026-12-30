@@ -40,6 +40,8 @@ insert into public.business_hours(tenant_id,weekday,opens_at,closes_at,is_closed
 insert into public.customers(id,tenant_id,full_name) values
  ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Customer Alpha'),
  ('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Customer Beta');
+insert into public.products(id,tenant_id,name,sku,cost_price,sale_price,stock_on_hand,low_stock_threshold) values
+ ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Shampoo','SH-001',10,25,5,2);
 insert into public.conversations(id,tenant_id,customer_id,channel,subject) values
  ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','manual','Alpha conversation'),
  ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','manual','Beta conversation');
@@ -48,12 +50,41 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 
 do $$
-declare n integer; msg text; first_booking uuid; second_booking uuid; cancelled_booking uuid;
+declare n integer; msg text; first_booking uuid; second_booking uuid; cancelled_booking uuid; sale_id uuid; expense_id uuid;
 begin
   select count(*) into n from public.tenants;
   if n <> 1 then raise exception 'RLS_TENANT_READ_ISOLATION_FAILED: %', n; end if;
   select count(*) into n from public.customers;
   if n <> 1 then raise exception 'RLS_CUSTOMER_READ_ISOLATION_FAILED: %', n; end if;
+  -- Sales calculate from catalog prices and update inventory atomically.
+  sale_id := public.create_product_sale(
+    '10000000-0000-0000-0000-000000000001',null,
+    '[{"productId":"60000000-0000-0000-0000-000000000001","quantity":2}]'::jsonb,'cash','Test sale');
+  select count(*) into n from public.sales where id=sale_id and total_amount=50;
+  if n <> 1 then raise exception 'SALE_TOTAL_NOT_DERIVED_FROM_CATALOG'; end if;
+  select count(*) into n from public.products
+    where id='60000000-0000-0000-0000-000000000001' and stock_on_hand=3;
+  if n <> 1 then raise exception 'SALE_DID_NOT_DECREMENT_STOCK'; end if;
+  begin
+    update public.products set stock_on_hand=99
+    where id='60000000-0000-0000-0000-000000000001';
+    raise exception 'DIRECT_STOCK_BALANCE_UPDATE_WAS_ALLOWED';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.record_stock_movement(
+      '10000000-0000-0000-0000-000000000001',
+      '60000000-0000-0000-0000-000000000001','usage',-4,'overdraw test',10);
+    raise exception 'NEGATIVE_STOCK_WAS_ALLOWED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'INSUFFICIENT_STOCK' then raise; end if;
+  end;
+  expense_id := public.record_expense(
+    '10000000-0000-0000-0000-000000000001','supplies','Test expense',75,'cash',now(),null);
+  select count(*) into n from public.expenses where id=expense_id and amount=75;
+  if n <> 1 then raise exception 'EXPENSE_RECORD_FAILED'; end if;
+
   select count(*) into n from public.conversations;
   if n <> 1 then raise exception 'RLS_CONVERSATION_READ_ISOLATION_FAILED: %', n; end if;
   perform public.set_conversation_handoff(
