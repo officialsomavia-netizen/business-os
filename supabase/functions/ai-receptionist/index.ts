@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 type ToolCall = { id: string; function: { name: string; arguments: string } };
 type Slot = { starts_at: string; ends_at: string; staff_id: string; staff_name: string };
 const tools = [
+  { type:"function", function:{ name:"list_faqs", description:"Read the business-approved FAQ and policies. Use these answers instead of guessing.", parameters:{type:"object",properties:{},additionalProperties:false} } },
   { type:"function", function:{ name:"list_services", description:"List the active services and their exact configured prices and durations.", parameters:{type:"object",properties:{},additionalProperties:false} } },
   { type:"function", function:{ name:"find_available_slots", description:"Find authoritative available appointment slots for a date. Never invent availability.", parameters:{type:"object",properties:{serviceId:{type:"string"},date:{type:"string",description:"YYYY-MM-DD"},staffId:{type:"string"},proteinDurationMinutes:{type:"integer",enum:[120,180,240]}},required:["serviceId","date"],additionalProperties:false} } },
   { type:"function", function:{ name:"create_booking", description:"Create a booking only after the customer explicitly confirms a specific available slot. Variable-price services must be handed to a human.", parameters:{type:"object",properties:{serviceId:{type:"string"},staffId:{type:"string"},startsAt:{type:"string"},proteinDurationMinutes:{type:"integer",enum:[120,180,240]}},required:["serviceId","staffId","startsAt"],additionalProperties:false} } },
@@ -58,7 +59,7 @@ Deno.serve(async (request) => {
     const customer=Array.isArray(conversation.customers)?conversation.customers[0]:conversation.customers;
     const systemPrompt=`You are the official receptionist for ${tenant?.name??"this business"}.
 Reply in the customer's language: Moroccan Darija when they use Darija, Arabic when Arabic, French when French.
-Be warm, concise, professional and honest. You may only quote services and prices returned by list_services.
+Be warm, concise, professional and honest. You may only quote services and prices returned by list_services. Use list_faqs for business policies, opening rules and common questions; if the answer is not documented, ask a clarifying question or hand off.
 Never invent a price, duration, employee, date or available time. Availability comes only from find_available_slots.
 Bookings created by the tool have pending status; tell the customer their request is registered and awaiting business confirmation, never say it is confirmed.
 Only create a booking after the customer explicitly confirms the exact date, time, service and selected staff slot. Only cancel or reschedule after explicit confirmation. Before cancellation or rescheduling, list the customer's upcoming bookings and identify the exact appointment.
@@ -114,6 +115,10 @@ Current customer: ${customer?.full_name??"unknown"}.
 });
 
 async function executeTool(db:any,tenantId:string,conversationId:string,customerId:string,name:string,args:Record<string,unknown>){
+  if(name==="list_faqs"){
+    const {data,error}=await db.from("business_faqs").select("question,answer,locale,keywords").eq("tenant_id",tenantId).eq("is_active",true).order("created_at",{ascending:false}).limit(100);
+    if(error)throw error;return {ok:true,faqs:data??[]};
+  }
   if(name==="list_services"){
     const {data,error}=await db.from("services").select("id,name,description,price_amount,price_type,duration_minutes,is_protein").eq("tenant_id",tenantId).eq("is_active",true).order("name");
     if(error)throw error;return {ok:true,services:data};
