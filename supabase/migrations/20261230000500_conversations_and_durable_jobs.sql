@@ -200,8 +200,9 @@ begin
     insert into public.reminder_jobs(tenant_id,appointment_id,reminder_type,due_at)
     values(new.tenant_id,new.id,'appointment_4h',greatest(now(),new.starts_at-interval '4 hours'))
     on conflict (tenant_id,appointment_id,reminder_type) do update
-      set due_at=excluded.due_at,status='queued',locked_at=null,last_error=null
-      where public.reminder_jobs.status in ('queued','failed','cancelled');
+      set due_at=excluded.due_at,status='queued',locked_at=null,sent_at=null,last_error=null
+      where public.reminder_jobs.status in ('queued','failed','cancelled')
+         or (tg_op='UPDATE' and old.starts_at is distinct from new.starts_at);
   end if;
   return new;
 end;
