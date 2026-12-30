@@ -132,10 +132,12 @@ create policy conversations_member_read on public.conversations
 for select to authenticated using (public.has_tenant_access(tenant_id));
 create policy messages_member_read on public.messages
 for select to authenticated using (public.has_tenant_access(tenant_id));
+create policy reminder_jobs_manager_read on public.reminder_jobs
+for select to authenticated using (public.has_tenant_role(tenant_id,array['owner','manager']));
 -- Job and provider-event tables have no authenticated policies: only trusted server workers may process them.
 
 grant select,insert,update,delete on public.channel_connections to authenticated;
-grant select on public.conversations,public.messages to authenticated;
+grant select on public.conversations,public.messages,public.reminder_jobs to authenticated;
 
 create or replace function public.set_conversation_handoff(
   p_tenant_id uuid,
