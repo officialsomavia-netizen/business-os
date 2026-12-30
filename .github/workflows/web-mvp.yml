@@ -6,7 +6,7 @@ on:
       - "web/**"
       - ".github/workflows/web-mvp.yml"
   push:
-    branches: [main]
+    branches: [main, phase-3/mobile-rtl-booking-ui]
     paths:
       - "web/**"
       - ".github/workflows/web-mvp.yml"
