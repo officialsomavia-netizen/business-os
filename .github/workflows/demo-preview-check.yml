@@ -1,0 +1,26 @@
+name: Demo preview checks
+on:
+  pull_request:
+    paths:
+      - 'web/demo/**'
+      - '.github/workflows/demo-preview-check.yml'
+jobs:
+  validate-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check embedded demo JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("web/demo/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, "Expected exactly one inline application script"
+          Path("/tmp/demo.js").write_text(scripts[0], encoding="utf-8")
+          assert 'dir="rtl"' in html and 'نسخة تجريبية' in html
+          PY
+          node --check /tmp/demo.js
