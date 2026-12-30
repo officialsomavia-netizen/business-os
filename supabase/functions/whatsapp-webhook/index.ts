@@ -1,4 +1,5 @@
-/// <reference lib="deno.ns" />\nimport{createClient}from"https://esm.sh/@supabase/supabase-js@2.49.1";
+/// <reference lib="deno.ns" />
+import{createClient}from"https://esm.sh/@supabase/supabase-js@2.49.1";
 const encoder=new TextEncoder();
 Deno.serve(async(request)=>{
  if(request.method==="GET"){
