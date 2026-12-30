@@ -39,7 +39,7 @@ insert into public.customers(id,tenant_id,full_name) values
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 
-do $$$
+do $$
 declare n integer; msg text;
 begin
   select count(*) into n from public.tenants;
@@ -65,16 +65,6 @@ begin
     '30000000-0000-0000-0000-000000000001',
     '2027-01-10 12:00:00+00','2027-01-10 15:00:00+00','confirmed',1000
   );
-
-  -- A reschedule is validated by the same database guard.
-  begin
-    update public.appointments set starts_at = '2027-01-10 17:59:00+00', ends_at = '2027-01-10 20:59:00+00'
-    where tenant_id = '10000000-0000-0000-0000-000000000001' and starts_at = '2027-01-10 12:00:00+00';
-    raise exception 'PROTEIN_RESCHEDULE_CHECK_WAS_NOT_ENFORCED';
-  exception when sqlstate 'P0001' then
-    get stacked diagnostics msg = message_text;
-    if msg <> 'PROTEIN_START_GAP_VIOLATION' then raise; end if;
-  end;
 
   -- Protein appointments are six hours start-to-start across staff.
   begin
@@ -103,6 +93,17 @@ begin
     '30000000-0000-0000-0000-000000000002',
     '2027-01-10 18:00:00+00','2027-01-10 21:00:00+00','confirmed',1000
   );
+
+  -- A reschedule is validated by the same database guard.
+  begin
+    update public.appointments set starts_at = '2027-01-10 17:59:00+00', ends_at = '2027-01-10 20:59:00+00'
+    where tenant_id = '10000000-0000-0000-0000-000000000001' and starts_at = '2027-01-10 18:00:00+00';
+    raise exception 'PROTEIN_RESCHEDULE_CHECK_WAS_NOT_ENFORCED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'PROTEIN_START_GAP_VIOLATION' then raise; end if;
+  end;
+
 
   -- Ordinary service overlap is not subject to the protein rule, but staff and salon capacity still apply.
   insert into public.appointments(
