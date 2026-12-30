@@ -280,6 +280,10 @@ select public.queue_ai_message(
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Duplicate automated reply','ai-message-1');
+do $
+declare n integer;
+begin
+end $;
 reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
