@@ -5,34 +5,32 @@ The product remains a multi-tenant Business OS, not a salon-specific bot.
 - [x] Preserve V2, document architecture and add legacy regression CI.
 
 ## Phase 1 — SaaS database foundation
-- [x] Tenant-aware PostgreSQL schema, RLS, transactional booking rules and concurrency test.
+- [x] Tenant-aware PostgreSQL schema, RLS, booking invariants and concurrency test.
 - [x] Append-only booking audit events and last-owner protection.
 
-## Phase 2 — operations workspace (in progress)
-- [x] Next.js / TypeScript RTL workspace scaffold and Supabase SSR authentication.
-- [x] Tenant-aware dashboard reads.
-- [x] Authenticated appointment list/create/reschedule/cancel API.
-- [x] Read-only first-pass customers/services/appointments screens.
-- [ ] Tenant onboarding, invitations, role matrix, and editable customer/service/staff management.
-- [ ] Interactive calendar, appointment status workflow and owner override.
-- [ ] Browser E2E, accessibility and mobile acceptance suite.
+## Phase 2 — operations workspace
+- [x] Auth, tenant onboarding, hours, invitations, dashboard and basic operations UI.
+- [x] Booking API and authoritative availability engine.
+- [x] Customer, service, staff, inventory, sales and expense management surfaces.
+- [x] Inbox and human takeover controls.
 
-## Phase 3 — conversations and receptionist
-- [ ] Inbox, message timeline, assignment and human takeover.
-- [ ] Mock AI receptionist with typed tools and deterministic backend validation.
-- [ ] Durable reminder queue, retries, idempotency and delivery audit.
+## Phase 3 — receptionist and communications
+- [x] Tool-calling AI receptionist, safe booking command, variable-price escalation and human takeover guard.
+- [x] Signed WhatsApp webhook, idempotent inbound ingestion and delivery receipts.
+- [x] Durable outbound/reminder/AI retry workers.
+- [ ] Live provider deployment, scheduling, end-to-end Meta tests and delivery reconciliation.
+- [ ] Rich media, templates, Instagram and full conversation analytics.
 
 ## Phase 4 — Salon Nahila pilot
-- [ ] Synthetic-data acceptance tests, recovery drill and pilot operating procedure.
-- [ ] Real pilot only after security/privacy/backup gates.
+- [ ] Verify actual weekly closure, service catalogue, staff skills, prices and consent policies with owner.
+- [ ] Synthetic-data acceptance tests and operational training.
+- [ ] Live pilot only after security/privacy/backup gates.
 
-## Phase 5 — live channels and AI providers
-- [ ] WhatsApp Business Platform, webhook verification and consent/opt-out.
-- [ ] Model adapter, cost controls, usage metering and human fallback.
+## Phase 5 — commercial SaaS
+- [ ] Billing, subscriptions, tenant lifecycle, usage metering, monitoring, incident response and portability.
+- [ ] Onboarding/migration tooling and multi-location support.
 
-## Phase 6 — commercial SaaS
-- [ ] Self-serve onboarding, billing, entitlements, monitoring, incident response and portability.
-
-## Phase 7 — inventory and finance
-- [ ] Inventory, suppliers, stock movements, sales, expenses, invoices and reconciliation.
-- [ ] Operational analytics and expand to adjacent service verticals only after validation.
+## Phase 6 — advanced operations
+- [ ] Supplier purchasing, invoice generation, service revenue and reconciliation.
+- [ ] More granular roles, staff self-service and appointment lifecycle automation.
+- [ ] Operational intelligence and vertical expansion after validation.
