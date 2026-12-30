@@ -1,0 +1,2 @@
+"use client";import{useState}from"react";import{useRouter}from"next/navigation";import{createSupabaseBrowserClient}from"@/lib/supabase/client";
+export function SignOutButton(){const[busy,setBusy]=useState(false);const router=useRouter();return <button className="signout" disabled={busy} onClick={async()=>{setBusy(true);const supabase=createSupabaseBrowserClient();await supabase.auth.signOut();router.replace("/login");router.refresh();}}>تسجيل الخروج</button>;}

@@ -1,28 +1,30 @@
 # Business OS
 
-Multi-tenant Business Operations SaaS. The first pilot is a hair salon; the product is not salon-specific.
+Multi-tenant Business Operations SaaS. Salon Nahila is the first pilot; the product is designed for multiple service-business verticals, not as a salon-only chatbot.
 
-## Repository policy
-- `main` is protected by process: do not develop directly on it.
-- Baseline and implementation work happens on feature branches and is reviewed before merge.
-- The original Phase 2 SQLite application is preserved unchanged at `legacy/v2/business-os-v2.zip`.
-- See `docs/BASELINE.md`, `docs/ARCHITECTURE_ASSESSMENT.md`, and `docs/ROADMAP.md`.
+## Current codebase
+- Legacy V2 is preserved unchanged under `legacy/v2/`.
+- PostgreSQL/Supabase foundation with tenant isolation, RLS, booking RPCs, salon-wide protein spacing, business hours, capacity, staff eligibility and audit trail.
+- Next.js / TypeScript RTL application with Supabase SSR authentication, signup, tenant onboarding, dashboard, calendar and authoritative slot picker.
+- Customer, service, staff, business-hours and invitation management.
+- Authenticated booking, customer, service, staff, inventory, sales and expense APIs.
+- Inbox, human takeover, staff message outbox and AI-only response guards.
+- Durable reminder/outbound/AI retry queues with claim, lease, backoff and dead-letter behavior.
+- Supabase Edge Functions for AI receptionist orchestration, WhatsApp webhook ingestion, outbound WhatsApp messages, reminders and AI retries.
 
-## Product direction
-A multi-tenant operations platform with booking, customer and staff management, an omnichannel conversation inbox, AI-assisted reception, reminders, owner dashboard, and later inventory, sales, expenses, invoices and operational intelligence.
+## Local development
+1. Node.js 20+, Docker and Supabase CLI.
+2. Copy `.env.example` to `.env.local` and configure Supabase URL and anon key.
+3. Run `npm install`.
+4. Run `supabase start` and `supabase db reset`.
+5. Run `npm run dev`.
 
-## Current engineering status
-The legacy V2 is a local Python/SQLite prototype, not a production SaaS. Its existing tests are a historical baseline only; they do not establish production security or deployment readiness. Do not expose it to the public internet.
+## Checks
+- `npm run typecheck`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- GitHub Actions also runs PostgreSQL integration/concurrency tests, legacy V2 regression tests and Deno Edge Function type checks.
 
-## Non-negotiable booking rule
-Protein-treatment appointments must start at least 6 hours apart across the entire salon, regardless of employee. This is start-to-start, excludes cancelled appointments, and must be enforced transactionally by the backend on create and reschedule.
-
-## Pilot configuration
-The first pilot is Salon Nahila. Business configuration and customer data must be tenant-scoped, configurable and never hard-coded as product-wide assumptions. The confirmed salon hours are 12:00–23:00; the protein rule above is fixed. Other operational settings remain configurable.
-
-## Development principles
-- Backend is the source of truth; AI never invents prices, availability or booking outcomes.
-- Tenant isolation and authorization are enforced server-side.
-- Database constraints and transactions protect booking integrity.
-- External messaging and model providers are behind adapters; develop with mock mode first.
-- Preserve data portability, auditability, consent and transparent usage costs.
+## Production boundary
+This repository is not yet a deployed production service. A real Supabase project, secrets, scheduled worker invocations, Meta app verification, WhatsApp phone-number connection, AI provider key/model, backup/restore drill, monitoring, privacy review and end-to-end live-channel tests must be configured before onboarding real customers. WhatsApp delivery is at-least-once; reconciliation is required for possible duplicate sends after worker crashes.
