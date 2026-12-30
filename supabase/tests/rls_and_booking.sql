@@ -387,7 +387,7 @@ begin
   if not exists(select 1 from public.appointments where id=booking_id and price_amount=20 and created_by is null) then
     raise exception 'AI_BOOKING_COMMAND_FAILED';
   end if;
-end $;
+end $$;
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Automated reply','ai-message-1');
