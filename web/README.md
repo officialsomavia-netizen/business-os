@@ -10,7 +10,7 @@ Mobile-first Arabic RTL interface: email/password login, today's appointments, c
 3. Apply migrations:
    `supabase db push`
 4. In Supabase Authentication, create the first owner account (email/password).
-5. The current SQL foundation has no self-service invitation or owner onboarding screen yet. To bootstrap the first salon, run the trusted function as the authenticated owner from a signed-in SQL/API session; do not expose the service-role key in the browser. This step needs a secure one-time admin workflow before production use.
+5. Sign in with that account. If it has no tenant membership, the app offers first-tenant creation through the `create_tenant_for_current_user` security-definer RPC; the authenticated caller becomes the owner. Do not expose the service-role key in the browser.
 6. In `web/`, copy `.env.example` to `.env.local` and fill the Supabase Project URL and publishable/anon key (never the service-role key).
 7. Run `npm install`, then `npm run dev`.
 
