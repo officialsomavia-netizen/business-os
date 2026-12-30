@@ -1,7 +1,7 @@
-import{redirect}from"next/navigation";import{createSupabaseServerClient}from"@/lib/supabase/server";import{BookingForm}from"@/components/booking-form";import{ArrowRight,CalendarDays}from"lucide-react";import Link from"next/link";
+import{redirect}from"next/navigation";import{createSupabaseServerClient}from"@/lib/supabase/server";import{getTenantContext}from"@/lib/tenant-context";import{BookingForm}from"@/components/booking-form";import{ArrowRight,CalendarDays}from"lucide-react";import Link from"next/link";
 export const dynamic="force-dynamic";
 export default async function CalendarPage(){let s;try{s=await createSupabaseServerClient();}catch{return <main className="center-screen"><div className="setup-card"><h1>إعداد Supabase مطلوب</h1></div></main>;}
- const{data:{user}}=await s.auth.getUser();if(!user)redirect("/login");const{data:memberships}=await s.from("memberships").select("tenant_id,tenants(name)").eq("user_id",user.id).eq("status","active");const membership=memberships?.[0];if(!membership)redirect("/onboarding");const tenantId=membership.tenant_id;
+ const{data:{user}}=await s.auth.getUser();if(!user)redirect("/login");const{membership:membership}=await getTenantContext(s,user.id);if(!membership)redirect("/onboarding");const tenantId=membership.tenant_id;
  const start=new Date();start.setHours(0,0,0,0);const end=new Date(start);end.setDate(end.getDate()+7);
  const[{data:appointments},{data:customers},{data:services},{data:staff}]=await Promise.all([
  s.from("appointments").select("id,starts_at,ends_at,status,price_amount,customers(full_name),services(name),staff(display_name)").eq("tenant_id",tenantId).gte("starts_at",start.toISOString()).lt("starts_at",end.toISOString()).order("starts_at").limit(200),
