@@ -148,7 +148,7 @@ begin
     if msg <> 'BUSINESS_CLOSED' then raise; end if;
   end;
 
-end $;
+end $$;
 
 reset role;
 set role authenticated;
