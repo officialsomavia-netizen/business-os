@@ -36,7 +36,12 @@ Deno.serve(async(request)=>{
     if(record?.conversation_id){
      ingested++;
      const ai=await fetch(url+"/functions/v1/ai-receptionist",{method:"POST",headers:{"Authorization":"Bearer "+serviceKey,"apikey":serviceKey,"Content-Type":"application/json","x-internal-worker-secret":workerSecret},body:JSON.stringify({tenantId:connection.tenant_id,conversationId:record.conversation_id})});
-     if(!ai.ok){/* Message is safely persisted; the worker can retry AI processing later. */}
+     if(!ai.ok){
+      await db.from("ai_conversation_runs").upsert({
+       tenant_id:connection.tenant_id,conversation_id:record.conversation_id,inbound_message_id:record.message_id,
+       status:"failed",attempts:0,locked_at:null,finished_at:new Date().toISOString(),last_error:"AI dispatch HTTP "+ai.status
+      },{onConflict:"tenant_id,inbound_message_id"});
+     }
     }
    }
    for(const status of value.statuses??[]){
