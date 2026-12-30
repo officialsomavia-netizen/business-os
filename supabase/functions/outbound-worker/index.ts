@@ -1,4 +1,5 @@
-/// <reference lib="deno.ns" />\nimport{createClient}from"https://esm.sh/@supabase/supabase-js@2.49.1";
+/// <reference lib="deno.ns" />
+import{createClient}from"https://esm.sh/@supabase/supabase-js@2.49.1";
 Deno.serve(async(request)=>{
  if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
  const secret=Deno.env.get("INTERNAL_WORKER_SECRET");if(!secret||request.headers.get("x-internal-worker-secret")!==secret)return json({error:"UNAUTHORIZED"},401);
