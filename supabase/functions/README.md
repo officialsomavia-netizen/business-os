@@ -2,6 +2,7 @@
 
 ## Functions
 
+- `verify-whatsapp-connection`: authenticated owner/manager verification of a configured WhatsApp phone-number ID and access-token secret before the channel can be activated.
 - `whatsapp-webhook`: public Meta webhook endpoint. GET verifies the subscription token; POST verifies `X-Hub-Signature-256`, ingests inbound messages idempotently, records delivery status updates and invokes the AI receptionist.
 - `ai-receptionist`: internal tool-calling orchestration. It reads tenant data, checks database availability, can create only fixed-price conversation bookings, escalates uncertain/variable pricing and queues its response.
 - `outbound-worker`: claims durable outbound message jobs and sends WhatsApp text messages.
@@ -14,11 +15,12 @@ Set secrets in the Supabase project (never commit them):
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_ANON_KEY` (used by authenticated WhatsApp connection verification)
 - `INTERNAL_WORKER_SECRET` — long random secret shared only by internal workers.
 - `META_APP_SECRET`
 - `WHATSAPP_VERIFY_TOKEN`
 - `META_GRAPH_API_VERSION` — explicitly choose a currently supported Graph API version for the Meta app.
-- One Meta WhatsApp access-token secret per connected phone number. Set `channel_connections.credential_secret_name` to that secret's exact environment-variable name.
+- One Meta WhatsApp access-token secret per connected phone number. Set `channel_connections.credential_secret_name` to that secret's exact environment-variable name. The owner settings screen verifies the secret against Meta before marking the connection active.
 - `AI_API_KEY`
 - `AI_MODEL`
 - Optional `AI_API_BASE_URL` for an OpenAI-compatible chat-completions provider.
