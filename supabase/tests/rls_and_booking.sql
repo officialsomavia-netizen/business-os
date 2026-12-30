@@ -270,8 +270,16 @@ begin
   if n < 6 then raise exception 'BOOKING_AUDIT_EVENTS_MISSING: %',n; end if;
 end $;
 
--- AI outbox access is restricted to the server-side service role.
+-- Force one reminder due so the trusted worker claim/complete path is exercised.
 reset role;
+update public.reminder_jobs set due_at=now()
+where appointment_id in (
+  select id from public.appointments
+  where tenant_id='10000000-0000-0000-0000-000000000001'
+    and service_id='20000000-0000-0000-0000-000000000002'
+    and starts_at='2027-01-10 12:00+00'
+);
+-- AI outbox access is restricted to the server-side service role.
 set role service_role;
 set request.jwt.claim.sub = '';
 select public.queue_ai_message(
@@ -280,6 +288,16 @@ select public.queue_ai_message(
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Duplicate automated reply','ai-message-1');
+do $
+declare outbound_job record; reminder_job record;
+begin
+  select * into outbound_job from public.claim_outbound_message_jobs(10) limit 1;
+  if outbound_job.id is null then raise exception 'OUTBOUND_WORKER_CLAIM_FAILED'; end if;
+  perform public.complete_outbound_message_job(outbound_job.id,'provider-msg-test');
+  select * into reminder_job from public.claim_due_reminder_jobs(10) limit 1;
+  if reminder_job.id is null then raise exception 'REMINDER_WORKER_CLAIM_FAILED'; end if;
+  perform public.complete_reminder_job(reminder_job.id);
+end $;
 do $$
 declare n integer;
 begin
