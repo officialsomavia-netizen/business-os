@@ -54,7 +54,7 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 
 do $$
-declare n integer; msg text; first_booking uuid; second_booking uuid; cancelled_booking uuid; sale_id uuid; expense_id uuid; invitation_token text; invitation_id uuid;
+declare n integer; msg text; first_booking uuid; second_booking uuid; cancelled_booking uuid; sale_id uuid; expense_id uuid; invitation_token text; invitation_id uuid; status_booking uuid;
 begin
   select count(*) into n from public.tenants;
   if n <> 1 then raise exception 'RLS_TENANT_READ_ISOLATION_FAILED: %', n; end if;
@@ -86,6 +86,16 @@ begin
     get stacked diagnostics msg = message_text;
     if msg <> 'INSUFFICIENT_STOCK' then raise; end if;
   end;
+  status_booking := public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000003',
+    '2027-01-11 16:00+00');
+  perform public.set_appointment_status('10000000-0000-0000-0000-000000000001',status_booking,'confirmed',null);
+  perform public.set_appointment_status('10000000-0000-0000-0000-000000000001',status_booking,'in_progress',null);
+  perform public.set_appointment_status('10000000-0000-0000-0000-000000000001',status_booking,'completed','test completed');
+  if not exists(select 1 from public.appointments where id=status_booking and status='completed') then
+    raise exception 'APPOINTMENT_STATUS_LIFECYCLE_FAILED';
+  end if;
   expense_id := public.record_expense(
     '10000000-0000-0000-0000-000000000001','supplies','Test expense',75,'cash',now(),null);
   select count(*) into n from public.expenses where id=expense_id and amount=75;
