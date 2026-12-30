@@ -43,6 +43,8 @@ insert into public.customers(id,tenant_id,full_name) values
  ('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Customer Beta');
 insert into public.products(id,tenant_id,name,sku,cost_price,sale_price,stock_on_hand,low_stock_threshold) values
  ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Shampoo','SH-001',10,25,5,2);
+insert into public.channel_connections(id,tenant_id,channel,display_name,external_account_id,credential_secret_name,status) values
+ ('70000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','whatsapp','Test WhatsApp','phone-test','TEST_WA_TOKEN','active');
 insert into public.conversations(id,tenant_id,customer_id,channel,subject) values
  ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','manual','Alpha conversation'),
  ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','manual','Beta conversation');
@@ -356,7 +358,24 @@ where appointment_id in (
 set role service_role;
 set request.jwt.claim.sub = '';
 set request.jwt.claim.role = 'service_role';
-do $
+do $$
+declare conv_id uuid; msg_id uuid; duplicate_flag boolean; n integer;
+begin
+  select conversation_id,message_id,was_duplicate into conv_id,msg_id,duplicate_flag
+  from public.ingest_whatsapp_message(
+    '10000000-0000-0000-0000-000000000001',
+    '70000000-0000-0000-0000-000000000001',
+    'wamid.test.001','+212600000000','WhatsApp Client','Salam','text','payload-hash-test',now());
+  if conv_id is null or msg_id is null or duplicate_flag then raise exception 'WHATSAPP_INGEST_FAILED'; end if;
+  select was_duplicate into duplicate_flag from public.ingest_whatsapp_message(
+    '10000000-0000-0000-0000-000000000001',
+    '70000000-0000-0000-0000-000000000001',
+    'wamid.test.001','+212600000000','WhatsApp Client','Salam','text','payload-hash-test',now());
+  if not duplicate_flag then raise exception 'WHATSAPP_MESSAGE_NOT_DEDUPLICATED'; end if;
+  select count(*) into n from public.messages where id=msg_id;
+  if n<>1 then raise exception 'WHATSAPP_DUPLICATE_MESSAGE_CREATED'; end if;
+end $$;
+do $$
 declare booking_id uuid;
 begin
   booking_id:=public.create_booking_from_conversation(
@@ -381,6 +400,8 @@ begin
   select * into outbound_job from public.claim_outbound_message_jobs(10) limit 1;
   if outbound_job.id is null then raise exception 'OUTBOUND_WORKER_CLAIM_FAILED'; end if;
   perform public.complete_outbound_message_job(outbound_job.id,'provider-msg-test');
+  perform public.update_message_delivery_status(
+    '10000000-0000-0000-0000-000000000001','provider-msg-test','delivered');
   select * into reminder_job from public.claim_due_reminder_jobs(10) limit 1;
   if reminder_job.id is null then raise exception 'REMINDER_WORKER_CLAIM_FAILED'; end if;
   perform public.complete_reminder_job(reminder_job.id);
