@@ -343,6 +343,9 @@ begin
   if not exists(select 1 from public.memberships where id=membership_id and role='staff' and status='active') then
     raise exception 'INVITATION_ACCEPTANCE_FAILED';
   end if;
+  if not exists(select 1 from public.staff where membership_id=membership_id and tenant_id='10000000-0000-0000-0000-000000000001') then
+    raise exception 'STAFF_PROFILE_NOT_CREATED_ON_ACCEPTANCE';
+  end if;
 end $$;
 
 -- Force one reminder due so the trusted worker claim/complete path is exercised.
