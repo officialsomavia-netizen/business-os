@@ -4,7 +4,8 @@
 
 insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-000000000002')
+ ('00000000-0000-0000-0000-000000000002'),
+ ('00000000-0000-0000-0000-000000000003')
 on conflict do nothing;
 
 insert into public.tenants(id,name,slug,max_concurrent_clients) values
@@ -116,5 +117,16 @@ begin
   end;
 end $$;
 
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $
+declare new_id uuid; owner_count integer;
+begin
+  new_id := public.create_tenant_for_current_user('New Pilot Salon','new-pilot-salon');
+  select count(*) into owner_count from public.memberships
+    where tenant_id = new_id and user_id = auth.uid() and role = 'owner' and status = 'active';
+  if owner_count <> 1 then raise exception 'TENANT_BOOTSTRAP_OWNER_MEMBERSHIP_FAILED'; end if;
+end $;
 reset role;
 select 'phase1_schema_tests_passed' as result;
