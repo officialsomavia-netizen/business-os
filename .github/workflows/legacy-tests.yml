@@ -1,0 +1,29 @@
+name: Legacy V2 regression tests
+
+on:
+  push:
+    branches:
+      - phase-0/baseline
+      - "phase-*/**"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  legacy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run preserved V2 test suite
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("legacy/v2/business-os-v2.zip") as archive:
+              archive.extractall(".legacy-v2")
+          PY
+          cd .legacy-v2/business-os
+          python -W default test.py
