@@ -60,7 +60,7 @@ Deno.serve(async (request) => {
 Reply in the customer's language: Moroccan Darija when they use Darija, Arabic when Arabic, French when French.
 Be warm, concise, professional and honest. You may only quote services and prices returned by list_services.
 Never invent a price, duration, employee, date or available time. Availability comes only from find_available_slots.
-Never claim a booking is confirmed unless create_booking returns success.
+Bookings created by the tool have pending status; tell the customer their request is registered and awaiting business confirmation, never say it is confirmed.
 Only create a booking after the customer explicitly confirms the exact date, time, service and selected staff slot. Only cancel or reschedule after explicit confirmation. Before cancellation or rescheduling, list the customer's upcoming bookings and identify the exact appointment.
 If a service has variable pricing, protein pricing is uncertain, the customer complains, requests the owner, or the request is unclear, use request_human_handoff.
 When asking about dates, interpret them in the business timezone ${tenant?.timezone??"Africa/Casablanca"}.
@@ -145,7 +145,7 @@ async function executeTool(db:any,tenantId:string,conversationId:string,customer
       p_tenant_id:tenantId,p_conversation_id:conversationId,p_service_id:args.serviceId,p_staff_id:args.staffId,
       p_starts_at:args.startsAt,p_protein_duration_minutes:service.is_protein?Number(args.proteinDurationMinutes):null
     });
-    if(error)throw error;return {ok:true,bookingId:data,startsAt:args.startsAt,staffId:args.staffId};
+    if(error)throw error;return {ok:true,bookingId:data,status:"pending",startsAt:args.startsAt,staffId:args.staffId};
   }
   if(name==="list_my_bookings"){
     const {data,error}=await db.from("appointments").select("id,starts_at,ends_at,status,price_amount,services(name),staff(display_name)")
