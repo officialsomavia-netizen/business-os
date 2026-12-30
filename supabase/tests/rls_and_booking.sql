@@ -100,6 +100,36 @@ begin
     '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002',
     '2027-01-10 18:00+00',180,1200);
 
+  -- Exact duration boundaries: 119 and 241 minutes are rejected; 120 and 240 are accepted.
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',
+      '2027-01-17 12:00+00',119,1200);
+    raise exception 'PROTEIN_119_MINUTES_WAS_ALLOWED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'PROTEIN_DURATION_INVALID' then raise; end if;
+  end;
+  perform public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',
+    '2027-01-17 12:00+00',120,1200);
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',
+      '2027-01-18 12:00+00',241,1200);
+    raise exception 'PROTEIN_241_MINUTES_WAS_ALLOWED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'PROTEIN_DURATION_INVALID' then raise; end if;
+  end;
+  perform public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',
+    '2027-01-18 12:00+00',240,1200);
+
   -- Reschedule is guarded by the same six-hour database invariant.
   begin
     perform public.reschedule_booking(
@@ -215,6 +245,26 @@ begin
     where tenant_id='10000000-0000-0000-0000-000000000001'
       and user_id='00000000-0000-0000-0000-000000000001';
     raise exception 'LAST_OWNER_REMOVAL_WAS_ALLOWED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'TENANT_MUST_RETAIN_ACTIVE_OWNER' then raise; end if;
+  end;
+
+  -- Final active owner cannot be deleted or suspended.
+  begin
+    delete from public.memberships
+    where tenant_id='10000000-0000-0000-0000-000000000001'
+      and user_id='00000000-0000-0000-0000-000000000001';
+    raise exception 'LAST_OWNER_DELETE_WAS_ALLOWED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'TENANT_MUST_RETAIN_ACTIVE_OWNER' then raise; end if;
+  end;
+  begin
+    update public.memberships set status='suspended'
+    where tenant_id='10000000-0000-0000-0000-000000000001'
+      and user_id='00000000-0000-0000-0000-000000000001';
+    raise exception 'LAST_OWNER_SUSPENSION_WAS_ALLOWED';
   exception when sqlstate 'P0001' then
     get stacked diagnostics msg = message_text;
     if msg <> 'TENANT_MUST_RETAIN_ACTIVE_OWNER' then raise; end if;

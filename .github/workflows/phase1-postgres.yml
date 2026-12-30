@@ -3,6 +3,7 @@ name: Phase 1 PostgreSQL foundation tests
 on:
   push:
     branches:
+      - main
       - "phase-1/foundation"
       - "phase-*/**"
   pull_request:

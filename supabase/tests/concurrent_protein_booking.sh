@@ -4,6 +4,7 @@ set -euo pipefail
 : "${PGPASSWORD:?PGPASSWORD must be set by CI}"
 PSQL=(psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1)
 
+# Use a clean Sunday fixture date not touched by the SQL boundary tests.
 # Session A acquires the tenant advisory lock and holds its transaction briefly.
 "${PSQL[@]}" -c "
   set role authenticated;
@@ -14,7 +15,7 @@ PSQL=(psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1)
     '40000000-0000-0000-0000-000000000001',
     '20000000-0000-0000-0000-000000000001',
     '30000000-0000-0000-0000-000000000001',
-    '2027-01-17 12:00:00+00', 180, 1200
+    '2027-01-24 12:00:00+00', 180, 1200
   );
   select pg_sleep(2);
   commit;
@@ -33,7 +34,7 @@ set +e
     '40000000-0000-0000-0000-000000000001',
     '20000000-0000-0000-0000-000000000001',
     '30000000-0000-0000-0000-000000000002',
-    '2027-01-17 12:00:00+00', 180, 1200
+    '2027-01-24 12:00:00+00', 180, 1200
   );
 " >/tmp/booking-session-b.log 2>&1
 session_b_status=$?
