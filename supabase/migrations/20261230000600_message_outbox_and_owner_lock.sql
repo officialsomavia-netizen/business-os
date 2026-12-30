@@ -44,6 +44,14 @@ begin
     where tenant_id=p_tenant_id and id=p_conversation_id for update;
   if not found then raise exception 'CONVERSATION_NOT_FOUND' using errcode='P0001'; end if;
   if not conversation.human_takeover then raise exception 'HUMAN_TAKEOVER_NOT_ACTIVE' using errcode='P0001'; end if;
+  if conversation.assigned_membership_id is not null and not exists(
+    select 1 from public.memberships m
+    where m.id=conversation.assigned_membership_id and m.tenant_id=p_tenant_id
+      and m.user_id=actor and m.status='active'
+  ) then raise exception 'CONVERSATION_ASSIGNED_TO_ANOTHER_MEMBER' using errcode='42501'; end if;
+  if length(coalesce(p_idempotency_key,'')) not between 8 and 128 then
+    raise exception 'MESSAGE_IDEMPOTENCY_KEY_REQUIRED' using errcode='22023';
+  end if;
   insert into public.messages(tenant_id,conversation_id,direction,sender_type,actor_user_id,body,delivery_status,idempotency_key)
   values(p_tenant_id,p_conversation_id,'outbound','staff',actor,trim(p_body),'queued',p_idempotency_key)
   on conflict (tenant_id,idempotency_key) where idempotency_key is not null do nothing
@@ -77,6 +85,9 @@ begin
   if conversation.human_takeover then raise exception 'HUMAN_TAKEOVER_ACTIVE' using errcode='P0001'; end if;
   if auth.uid() is not null then raise exception 'SERVICE_ROLE_REQUIRED' using errcode='42501'; end if;
   if conversation.state in ('resolved','archived') then raise exception 'CONVERSATION_NOT_ACTIVE' using errcode='P0001'; end if;
+  if length(coalesce(p_idempotency_key,'')) not between 8 and 128 then
+    raise exception 'MESSAGE_IDEMPOTENCY_KEY_REQUIRED' using errcode='22023';
+  end if;
   insert into public.messages(tenant_id,conversation_id,direction,sender_type,body,delivery_status,idempotency_key)
   values(p_tenant_id,p_conversation_id,'outbound','ai',trim(p_body),'queued',p_idempotency_key)
   on conflict (tenant_id,idempotency_key) where idempotency_key is not null do nothing
