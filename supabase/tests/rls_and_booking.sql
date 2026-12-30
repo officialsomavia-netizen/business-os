@@ -1,5 +1,4 @@
--- Integration checks for the initial PostgreSQL migration.
--- The CI workflow creates a disposable auth.users table and auth.uid() shim.
+-- PostgreSQL integration tests for tenant isolation and trusted booking commands.
 \set ON_ERROR_STOP on
 
 insert into auth.users(id) values
@@ -16,16 +15,22 @@ insert into public.memberships(tenant_id,user_id,role) values
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','owner'),
  ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002','owner');
 
-insert into public.services(id,tenant_id,name,duration_minutes,is_protein) values
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Protein',180,true),
- ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Cut',60,false),
- ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','Beta cut',60,false);
+insert into public.services(id,tenant_id,name,price_amount,price_type,duration_minutes,is_protein) values
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Protein',1000,'starting_at',180,true),
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Protein',1000,'starting_at',180,true),
+ ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Cut',20,'fixed',60,false),
+ ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','Beta cut',20,'fixed',60,false),
+ ('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Tefran',50,'fixed',60,false);
 
 insert into public.staff(id,tenant_id,display_name) values
  ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Staff A'),
  ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Staff B'),
  ('30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Staff C'),
+ ('30000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001','Inactive staff'),
  ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','Staff Beta');
+update public.staff set is_active=false where id='30000000-0000-0000-0000-000000000005';
+insert into public.staff_skills(tenant_id,staff_id,service_id) values
+ ('10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000004');
 
 insert into public.business_hours(tenant_id,weekday,opens_at,closes_at,is_closed) values
  ('10000000-0000-0000-0000-000000000001',0,'12:00','23:00',false),
@@ -40,11 +45,10 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 
 do $$
-declare n integer; msg text;
+declare n integer; msg text; first_booking uuid; second_booking uuid; cancelled_booking uuid;
 begin
   select count(*) into n from public.tenants;
   if n <> 1 then raise exception 'RLS_TENANT_READ_ISOLATION_FAILED: %', n; end if;
-
   select count(*) into n from public.customers;
   if n <> 1 then raise exception 'RLS_CUSTOMER_READ_ISOLATION_FAILED: %', n; end if;
 
@@ -52,102 +56,159 @@ begin
     insert into public.customers(tenant_id,full_name)
     values ('10000000-0000-0000-0000-000000000002','Cross-tenant write');
     raise exception 'RLS_CROSS_TENANT_WRITE_WAS_ALLOWED';
-  exception when sqlstate '42501' then
-    null;
+  exception when sqlstate '42501' then null;
   end;
 
-  insert into public.appointments(
-    tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount
-  ) values (
-    '10000000-0000-0000-0000-000000000001',
-    '40000000-0000-0000-0000-000000000001',
-    '20000000-0000-0000-0000-000000000001',
-    '30000000-0000-0000-0000-000000000001',
-    '2027-01-10 12:00:00+00','2027-01-10 15:00:00+00','confirmed',1000
-  );
-
-  -- Protein appointments are six hours start-to-start across staff.
+  -- Authenticated clients cannot bypass validated booking RPCs with direct table writes.
   begin
-    insert into public.appointments(
-      tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount
-    ) values (
-      '10000000-0000-0000-0000-000000000001',
-      '40000000-0000-0000-0000-000000000001',
-      '20000000-0000-0000-0000-000000000001',
-      '30000000-0000-0000-0000-000000000002',
-      '2027-01-10 17:59:00+00','2027-01-10 20:59:00+00','confirmed',1000
-    );
+    insert into public.appointments(tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount)
+    values ('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001',
+      '2027-01-10 12:00+00','2027-01-10 13:00+00','confirmed',999);
+    raise exception 'DIRECT_APPOINTMENT_WRITE_WAS_ALLOWED';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Fixed price and ordinary duration are derived from the service record.
+  first_booking := public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001',
+    '2027-01-10 12:00+00');
+  select count(*) into n from public.appointments
+    where id=first_booking and price_amount=20 and ends_at='2027-01-10 13:00+00';
+  if n <> 1 then raise exception 'SERVER_PRICE_OR_DURATION_DERIVATION_FAILED'; end if;
+
+  -- Protein appointment: start-to-start gap applies salon-wide across employees.
+  second_booking := public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',
+    '2027-01-10 12:00+00',180,1200);
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002',
+      '2027-01-10 17:59+00',180,1200);
     raise exception 'PROTEIN_GAP_CHECK_WAS_NOT_ENFORCED';
   exception when sqlstate 'P0001' then
     get stacked diagnostics msg = message_text;
     if msg <> 'PROTEIN_START_GAP_VIOLATION' then raise; end if;
   end;
 
-  -- Exactly six hours is allowed.
-  insert into public.appointments(
-    tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount
-  ) values (
-    '10000000-0000-0000-0000-000000000001',
-    '40000000-0000-0000-0000-000000000001',
-    '20000000-0000-0000-0000-000000000001',
-    '30000000-0000-0000-0000-000000000002',
-    '2027-01-10 18:00:00+00','2027-01-10 21:00:00+00','confirmed',1000
-  );
+  -- Exactly six hours is allowed. (The protein duration may overlap the prior end.)
+  second_booking := public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002',
+    '2027-01-10 18:00+00',180,1200);
 
-  -- A reschedule is validated by the same database guard.
+  -- Reschedule is guarded by the same six-hour database invariant.
   begin
-    update public.appointments set starts_at = '2027-01-10 17:59:00+00', ends_at = '2027-01-10 20:59:00+00'
-    where tenant_id = '10000000-0000-0000-0000-000000000001' and starts_at = '2027-01-10 18:00:00+00';
+    perform public.reschedule_booking(
+      '10000000-0000-0000-0000-000000000001',second_booking,'2027-01-10 17:59+00');
     raise exception 'PROTEIN_RESCHEDULE_CHECK_WAS_NOT_ENFORCED';
   exception when sqlstate 'P0001' then
     get stacked diagnostics msg = message_text;
     if msg <> 'PROTEIN_START_GAP_VIOLATION' then raise; end if;
   end;
 
+  -- Cancelled protein bookings no longer reserve the six-hour start window.
+  cancelled_booking := public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',
+    '2027-01-11 12:00+00',180,1200);
+  perform public.cancel_booking('10000000-0000-0000-0000-000000000001',cancelled_booking,'test cancellation');
+  perform public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002',
+    '2027-01-11 17:59+00',180,1200);
 
-  -- Ordinary service overlap is not subject to the protein rule, but staff and salon capacity still apply.
-  insert into public.appointments(
-    tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount
-  ) values (
-    '10000000-0000-0000-0000-000000000001',
-    '40000000-0000-0000-0000-000000000001',
-    '20000000-0000-0000-0000-000000000002',
-    '30000000-0000-0000-0000-000000000002',
-    '2027-01-10 12:30:00+00','2027-01-10 13:30:00+00','confirmed',20
-  );
-
+  -- Capacity: two active clients already overlap, so a third is rejected.
+  perform public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002',
+    '2027-01-10 12:30+00');
   begin
-    insert into public.appointments(
-      tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount
-    ) values (
-      '10000000-0000-0000-0000-000000000001',
-      '40000000-0000-0000-0000-000000000001',
-      '20000000-0000-0000-0000-000000000002',
-      '30000000-0000-0000-0000-000000000004',
-      '2027-01-10 12:45:00+00','2027-01-10 13:45:00+00','confirmed',20
-    );
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000004',
+      '2027-01-10 12:45+00');
     raise exception 'SALON_CAPACITY_CHECK_WAS_NOT_ENFORCED';
   exception when sqlstate 'P0001' then
     get stacked diagnostics msg = message_text;
     if msg <> 'SALON_CAPACITY_EXCEEDED' then raise; end if;
   end;
-  -- Cancelled protein bookings do not block a later start.
-  insert into public.appointments(tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount)
-  values ('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','2027-01-11 12:00:00+00','2027-01-11 15:00:00+00','confirmed',1000);
-  update public.appointments set status = 'cancelled' where tenant_id = '10000000-0000-0000-0000-000000000001' and starts_at = '2027-01-11 12:00:00+00';
-  insert into public.appointments(tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount)
-  values ('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002','2027-01-11 17:59:00+00','2027-01-11 20:59:00+00','confirmed',1000);
 
-  -- Configured closed days reject appointments.
+  -- Explicitly assigned specialist only: other staff cannot take that service.
   begin
-    insert into public.appointments(tenant_id,customer_id,service_id,staff_id,starts_at,ends_at,status,price_amount)
-    values ('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000004','2027-01-12 14:00:00+00','2027-01-12 15:00:00+00','confirmed',20);
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000004','30000000-0000-0000-0000-000000000002',
+      '2027-01-10 16:00+00');
+    raise exception 'STAFF_SKILL_CHECK_WAS_NOT_ENFORCED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'STAFF_NOT_QUALIFIED' then raise; end if;
+  end;
+
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000005',
+      '2027-01-10 16:00+00');
+    raise exception 'INACTIVE_STAFF_CHECK_WAS_NOT_ENFORCED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'STAFF_NOT_AVAILABLE' then raise; end if;
+  end;
+
+  -- Closed day and outside-hours checks.
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000004',
+      '2027-01-12 14:00+00');
     raise exception 'CLOSED_DAY_CHECK_WAS_NOT_ENFORCED';
   exception when sqlstate 'P0001' then
     get stacked diagnostics msg = message_text;
     if msg <> 'BUSINESS_CLOSED' then raise; end if;
   end;
 
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000004',
+      '2027-01-10 22:30+00');
+    raise exception 'OUTSIDE_HOURS_CHECK_WAS_NOT_ENFORCED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'OUTSIDE_OPENING_HOURS' then raise; end if;
+  end;
+
+  -- Fixed-price override and under-floor starting price are rejected.
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000004',
+      '2027-01-10 16:00+00',null,999);
+    raise exception 'FIXED_PRICE_OVERRIDE_WAS_ALLOWED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'FIXED_PRICE_CANNOT_BE_OVERRIDDEN' then raise; end if;
+  end;
+  begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000004',
+      '2027-01-11 20:00+00',180,900);
+    raise exception 'PRICE_FLOOR_CHECK_WAS_NOT_ENFORCED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'PRICE_BELOW_STARTING_AMOUNT' then raise; end if;
+  end;
+
+  select count(*) into n from public.audit_events
+    where tenant_id='10000000-0000-0000-0000-000000000001'
+      and action in ('booking.created','booking.rescheduled','booking.cancelled');
+  if n < 6 then raise exception 'BOOKING_AUDIT_EVENTS_MISSING: %',n; end if;
 end $$;
 
 reset role;
