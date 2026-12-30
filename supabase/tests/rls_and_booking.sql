@@ -280,21 +280,24 @@ select public.queue_ai_message(
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Duplicate automated reply','ai-message-1');
-do $
+do $$
 declare n integer;
 begin
-end $;
+  select count(*) into n from public.outbound_message_jobs
+    where tenant_id='10000000-0000-0000-0000-000000000001';
+  if n <> 2 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
+end $$;
+
 reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-do $
+do $$
 declare n integer;
 begin
-  select count(*) into n from public.messages where tenant_id='10000000-0000-0000-0000-000000000001';
+  select count(*) into n from public.messages
+    where tenant_id='10000000-0000-0000-0000-000000000001';
   if n <> 2 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
-  select count(*) into n from public.outbound_message_jobs where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 2 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
-end $;
+end $$;
 
 reset role;
 set role authenticated;
