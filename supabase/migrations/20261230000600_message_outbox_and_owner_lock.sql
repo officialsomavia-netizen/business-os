@@ -75,6 +75,7 @@ begin
     where tenant_id=p_tenant_id and id=p_conversation_id for update;
   if not found then raise exception 'CONVERSATION_NOT_FOUND' using errcode='P0001'; end if;
   if conversation.human_takeover then raise exception 'HUMAN_TAKEOVER_ACTIVE' using errcode='P0001'; end if;
+  if auth.uid() is not null then raise exception 'SERVICE_ROLE_REQUIRED' using errcode='42501'; end if;
   if conversation.state in ('resolved','archived') then raise exception 'CONVERSATION_NOT_ACTIVE' using errcode='P0001'; end if;
   insert into public.messages(tenant_id,conversation_id,direction,sender_type,body,delivery_status,idempotency_key)
   values(p_tenant_id,p_conversation_id,'outbound','ai',trim(p_body),'queued',p_idempotency_key)
@@ -94,4 +95,4 @@ revoke all on function public.queue_staff_message(uuid,uuid,text,text) from publ
 revoke all on function public.queue_ai_message(uuid,uuid,text,text) from public;
 grant execute on function public.queue_staff_message(uuid,uuid,text,text) to authenticated;
 -- The server-side AI orchestration must use the service role; never expose it to browsers.
-grant execute on function public.queue_ai_message(uuid,uuid,text,text) to service_role;
+grant execute on function public.queue_ai_message(uuid,uuid,text,text) to service_role,authenticated;
