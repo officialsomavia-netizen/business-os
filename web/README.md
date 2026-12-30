@@ -18,7 +18,7 @@ Mobile-first Arabic RTL interface: email/password login, today's appointments, c
 Build with `npm run build` and deploy the `web/dist` folder to Vercel or another static host. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build environment variables. Add the deployed URL to Supabase Auth's Site URL and redirect allow-list.
 
 ## Current limitations
-- This is an initial UI slice, not production-ready. No first-owner bootstrap/onboarding UI, password reset UI, invite flow, staff-specific role UI, notifications, calendar week view, or owner override.
+- This is an initial UI slice, not production-ready. Password reset UI, invite flow, staff-specific role UI, notifications, calendar week view, and owner override are not implemented.
 - Reschedule currently changes time and staff only; it keeps service, duration and price. Database RPC currently doesn't support service changes.
 - Reads are direct Supabase queries under RLS; booking mutations use the trusted database RPCs.
 - Appointment day boundaries currently use the device timezone. Align device timezone with the salon until tenant-timezone date filtering is added.
