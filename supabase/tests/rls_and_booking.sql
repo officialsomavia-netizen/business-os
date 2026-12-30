@@ -268,7 +268,7 @@ begin
     where tenant_id='10000000-0000-0000-0000-000000000001'
       and action in ('booking.created','booking.rescheduled','booking.cancelled');
   if n < 6 then raise exception 'BOOKING_AUDIT_EVENTS_MISSING: %',n; end if;
-end $;
+end $$;
 
 -- Force one reminder due so the trusted worker claim/complete path is exercised.
 reset role;
@@ -288,7 +288,7 @@ select public.queue_ai_message(
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Duplicate automated reply','ai-message-1');
-do $
+do $worker$
 declare outbound_job record; reminder_job record;
 begin
   select * into outbound_job from public.claim_outbound_message_jobs(10) limit 1;
@@ -297,7 +297,7 @@ begin
   select * into reminder_job from public.claim_due_reminder_jobs(10) limit 1;
   if reminder_job.id is null then raise exception 'REMINDER_WORKER_CLAIM_FAILED'; end if;
   perform public.complete_reminder_job(reminder_job.id);
-end $;
+end $worker$;
 do $$
 declare n integer;
 begin
