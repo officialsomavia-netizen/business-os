@@ -39,16 +39,16 @@ Deno.serve(async (request) => {
     if(!inbound) return json({status:"skipped",reason:"no_inbound_message"},200);
 
     const {data:run,error:runError}=await supabase.from("ai_conversation_runs")
-      .insert({tenant_id:body.tenantId,conversation_id:body.conversationId,inbound_message_id:inbound.id,status:"processing"})
+      .insert({tenant_id:body.tenantId,conversation_id:body.conversationId,inbound_message_id:inbound.id,status:"processing",locked_at:new Date().toISOString()})
       .select("id").single();
     if(runError){
       if(runError.code!=="23505") throw runError;
-      const {data:existing}=await supabase.from("ai_conversation_runs").select("id,status,started_at")
+      const {data:existing}=await supabase.from("ai_conversation_runs").select("id,status,started_at,attempts")
         .eq("tenant_id",body.tenantId).eq("inbound_message_id",inbound.id).single();
       if(!existing||existing.status==="completed"||(existing.status==="processing"&&Date.now()-new Date(existing.started_at).getTime()<300000))
         return json({status:"skipped",reason:"already_processed"},200);
       runId=existing.id;
-      await supabase.from("ai_conversation_runs").update({status:"processing",attempts:2,started_at:new Date().toISOString(),last_error:null}).eq("id",runId);
+      await supabase.from("ai_conversation_runs").update({status:"processing",attempts:(existing.attempts??1)+1,started_at:new Date().toISOString(),locked_at:new Date().toISOString(),last_error:null}).eq("id",runId);
     } else runId=run.id;
 
     const {data:tenant}=await supabase.from("tenants").select("name,timezone").eq("id",body.tenantId).single();
@@ -91,7 +91,7 @@ Current customer: ${customer?.full_name??"unknown"}.
         catch(error){result={ok:false,error:error instanceof Error?error.message:"TOOL_FAILED"};}
         messages.push({role:"tool",tool_call_id:call.id,content:JSON.stringify(result)});
         if(call.function.name==="request_human_handoff" && (result as any)?.ok) {
-          await supabase.from("ai_conversation_runs").update({status:"completed",finished_at:new Date().toISOString()}).eq("id",runId);
+          await supabase.from("ai_conversation_runs").update({status:"completed",finished_at:new Date().toISOString(),locked_at:null}).eq("id",runId);
           return json({status:"handed_off"},200);
         }
       }
@@ -105,7 +105,7 @@ Current customer: ${customer?.full_name??"unknown"}.
     await supabase.from("ai_conversation_runs").update({status:"completed",finished_at:new Date().toISOString()}).eq("id",runId);
     return json({status:"completed",runId},200);
   } catch(error) {
-    if(runId) await supabase.from("ai_conversation_runs").update({status:"failed",finished_at:new Date().toISOString(),last_error:String(error).slice(0,1000)}).eq("id",runId);
+    if(runId) await supabase.from("ai_conversation_runs").update({status:"failed",finished_at:new Date().toISOString(),locked_at:null,last_error:String(error).slice(0,1000)}).eq("id",runId);
     return json({error:"AI_RECEPTIONIST_FAILED",detail:String(error).slice(0,300)},500);
   }
 });
