@@ -50,7 +50,7 @@ create table public.staff (
   unique (tenant_id, id),
   unique (tenant_id, membership_id),
   foreign key (tenant_id, membership_id)
-    references public.memberships(tenant_id, id) on delete set null
+    references public.memberships(tenant_id, id) on delete restrict
 );
 
 create table public.staff_skills (
