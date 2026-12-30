@@ -30,3 +30,6 @@ enable_confirmations = false
 
 [functions.ai-receptionist]
 verify_jwt = false
+
+[functions.outbound-worker]
+verify_jwt = false
