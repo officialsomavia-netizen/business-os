@@ -26,4 +26,3 @@ export default async function HomePage(){
 }
 function statusLabel(s:string){return({pending:"في الانتظار",confirmed:"مؤكد",in_progress:"جاري",completed:"مكتمل",cancelled:"ملغى",no_show:"لم يحضر"}as Record<string,string>)[s]??s;}
 function SetupNotice({message="خاص إعداد الاتصال بقاعدة البيانات. زيد مفاتيح Supabase حسب .env.example."}:{message?:string}){return <main className="center-screen"><div className="setup-card"><span className="brand-mark">B</span><h1>Business OS</h1><h2>إعداد مساحة العمل</h2><p>{message}</p></div></main>;}
-function EmptyTenant(){return <main className="center-screen"><div className="setup-card"><h1>مرحبا بك فـ Business OS</h1><p>الحساب ديالك مازال ما مرتبط حتى بمؤسسة. تهيئة المؤسسة عبر onboarding غادي تتضاف فالمرحلة التالية.</p><Link className="primary-button" href="/login">العودة لتسجيل الدخول</Link></div></main>;}
