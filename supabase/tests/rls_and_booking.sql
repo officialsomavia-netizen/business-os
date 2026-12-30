@@ -350,7 +350,7 @@ reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 do $$
-declare created_membership_id uuid;
+declare created_membership_id uuid; msg text;
 begin
   created_membership_id:=public.accept_tenant_invitation(current_setting('test.invitation_token'));
   if not exists(select 1 from public.memberships where id=created_membership_id and role='staff' and status='active') then
