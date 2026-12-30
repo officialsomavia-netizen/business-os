@@ -46,8 +46,8 @@ insert into public.products(id,tenant_id,name,sku,cost_price,sale_price,stock_on
  ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Shampoo','SH-001',10,25,5,2);
 insert into public.channel_connections(id,tenant_id,channel,display_name,external_account_id,credential_secret_name,status) values
  ('70000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','whatsapp','Test WhatsApp','phone-test','TEST_WA_TOKEN','active');
-insert into public.conversations(id,tenant_id,customer_id,channel,subject) values
- ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','manual','Alpha conversation'),
+insert into public.conversations(id,tenant_id,customer_id,channel,channel_connection_id,subject) values
+ ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','whatsapp','70000000-0000-0000-0000-000000000001','Alpha conversation'),
  ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','manual','Beta conversation');
 
 set role authenticated;
@@ -457,7 +457,7 @@ declare n integer;
 begin
   select count(*) into n from public.outbound_message_jobs
     where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 2 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
+  if n <> 3 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
 end $$;
 
 reset role;
@@ -468,7 +468,7 @@ declare n integer;
 begin
   select count(*) into n from public.messages
     where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 3 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
+  if n <> 4 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
 end $$;
 
 reset role;
