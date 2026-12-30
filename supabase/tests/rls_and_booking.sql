@@ -80,23 +80,6 @@ begin
   perform public.set_conversation_handoff(
     '10000000-0000-0000-0000-000000000001',
     '50000000-0000-0000-0000-000000000001',false,null);
-  reset role;
-  set role service_role;
-  perform public.queue_ai_message(
-    '10000000-0000-0000-0000-000000000001',
-    '50000000-0000-0000-0000-000000000001','Automated reply','ai-message-1');
-  perform public.queue_ai_message(
-    '10000000-0000-0000-0000-000000000001',
-    '50000000-0000-0000-0000-000000000001','Duplicate automated reply','ai-message-1');
-  reset role;
-  set role authenticated;
-  set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-  select count(*) into n from public.messages
-    where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 2 then raise exception 'MESSAGE_IDEMPOTENCY_OR_OUTBOX_FAILED: %',n; end if;
-  select count(*) into n from public.outbound_message_jobs
-    where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 2 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
   begin
     insert into public.messages(tenant_id,conversation_id,direction,sender_type,body)
     values ('10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','outbound','staff','unauthorized direct write');
@@ -285,7 +268,28 @@ begin
     where tenant_id='10000000-0000-0000-0000-000000000001'
       and action in ('booking.created','booking.rescheduled','booking.cancelled');
   if n < 6 then raise exception 'BOOKING_AUDIT_EVENTS_MISSING: %',n; end if;
-end $$;
+end $;
+
+-- AI outbox access is restricted to the server-side service role.
+reset role;
+set role service_role;
+select public.queue_ai_message(
+  '10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-000000000001','Automated reply','ai-message-1');
+select public.queue_ai_message(
+  '10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-000000000001','Duplicate automated reply','ai-message-1');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $
+declare n integer;
+begin
+  select count(*) into n from public.messages where tenant_id='10000000-0000-0000-0000-000000000001';
+  if n <> 2 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
+  select count(*) into n from public.outbound_message_jobs where tenant_id='10000000-0000-0000-0000-000000000001';
+  if n <> 2 then raise exception 'OUTBOUND_MESSAGE_JOBS_MISSING: %',n; end if;
+end $;
 
 reset role;
 set role authenticated;
