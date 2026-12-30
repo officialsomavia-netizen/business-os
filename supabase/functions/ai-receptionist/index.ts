@@ -174,7 +174,7 @@ async function executeTool(db:any,tenantId:string,conversationId:string,customer
     const duration=Math.round((new Date(booking.ends_at).getTime()-new Date(booking.starts_at).getTime())/60000);
     const {data:slots,error:slotError}=await db.rpc("get_available_slots",{
       p_tenant_id:tenantId,p_service_id:booking.service_id,p_date:args.date,p_staff_id:args.staffId,
-      p_protein_duration_minutes:service?.is_protein?duration:null,p_interval_minutes:30
+      p_protein_duration_minutes:service?.is_protein?duration:null,p_interval_minutes:30,p_exclude_appointment_id:args.appointmentId
     });
     if(slotError)throw slotError;
     const selected=(slots??[]).find((s:Slot)=>s.starts_at===args.startsAt&&s.staff_id===args.staffId);
