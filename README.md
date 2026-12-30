@@ -1,22 +1,30 @@
 # Business OS
 
-Multi-tenant Business Operations SaaS. The first pilot is a hair salon; the product is not salon-specific.
+Multi-tenant Business Operations SaaS. Salon Nahila is the first pilot; the product is designed for multiple service-business verticals, not as a salon-only chatbot.
 
-## Current implementation
-- Legacy V2 preserved unchanged under `legacy/v2/`.
-- PostgreSQL/Supabase schema, tenant RLS and transactional booking RPCs under `supabase/`.
-- Phase 2 application foundation: Next.js App Router, TypeScript, RTL workspace, Supabase SSR authentication, dashboard and booking API routes.
-- Booking create/reschedule/cancel routes call database RPCs; browser-provided price and end time are never trusted.
-- Health endpoint: `GET /api/health`.
+## Current codebase
+- Legacy V2 is preserved unchanged under `legacy/v2/`.
+- PostgreSQL/Supabase foundation with tenant isolation, RLS, booking RPCs, salon-wide protein spacing, business hours, capacity, staff eligibility and audit trail.
+- Next.js / TypeScript RTL application with Supabase SSR authentication, signup, tenant onboarding, dashboard, calendar and authoritative slot picker.
+- Customer, service, staff, business-hours and invitation management.
+- Authenticated booking, customer, service, staff, inventory, sales and expense APIs.
+- Inbox, human takeover, staff message outbox and AI-only response guards.
+- Durable reminder/outbound/AI retry queues with claim, lease, backoff and dead-letter behavior.
+- Supabase Edge Functions for AI receptionist orchestration, WhatsApp webhook ingestion, outbound WhatsApp messages, reminders and AI retries.
 
-## Local setup
-1. Install Node.js 20+ and Docker.
+## Local development
+1. Node.js 20+, Docker and Supabase CLI.
 2. Copy `.env.example` to `.env.local` and configure Supabase URL and anon key.
 3. Run `npm install`.
 4. Run `supabase start` and `supabase db reset`.
 5. Run `npm run dev`.
 
 ## Checks
-`npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
+- `npm run typecheck`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- GitHub Actions also runs PostgreSQL integration/concurrency tests, legacy V2 regression tests and Deno Edge Function type checks.
 
-No production secrets belong in git. Do not deploy publicly or import real customer data until authorization, recovery, backup/restore, privacy and operational gates are complete.
+## Production boundary
+This repository is not yet a deployed production service. A real Supabase project, secrets, scheduled worker invocations, Meta app verification, WhatsApp phone-number connection, AI provider key/model, backup/restore drill, monitoring, privacy review and end-to-end live-channel tests must be configured before onboarding real customers. WhatsApp delivery is at-least-once; reconciliation is required for possible duplicate sends after worker crashes.
