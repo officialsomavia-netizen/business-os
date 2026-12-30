@@ -33,3 +33,6 @@ verify_jwt = false
 
 [functions.outbound-worker]
 verify_jwt = false
+
+[functions.reminder-worker]
+verify_jwt = false
