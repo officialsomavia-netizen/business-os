@@ -204,6 +204,17 @@ begin
     if msg <> 'PRICE_BELOW_STARTING_AMOUNT' then raise; end if;
   end;
 
+  -- A sole active owner cannot demote or suspend their own membership.
+  begin
+    update public.memberships set role='manager'
+    where tenant_id='10000000-0000-0000-0000-000000000001'
+      and user_id='00000000-0000-0000-0000-000000000001';
+    raise exception 'LAST_OWNER_REMOVAL_WAS_ALLOWED';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'TENANT_MUST_RETAIN_ACTIVE_OWNER' then raise; end if;
+  end;
+
   select count(*) into n from public.audit_events
     where tenant_id='10000000-0000-0000-0000-000000000001'
       and action in ('booking.created','booking.rescheduled','booking.cancelled');
