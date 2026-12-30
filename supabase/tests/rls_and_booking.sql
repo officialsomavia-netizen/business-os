@@ -150,6 +150,16 @@ begin
     '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
     '20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',
     '2027-01-10 12:00+00',180,1200);
+  select count(*) into n from public.get_available_slots(
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','2027-01-10',null,180,30
+  ) where starts_at='2027-01-10 18:00+00';
+  if n=0 then raise exception 'SIX_HOUR_BOUNDARY_NOT_RETURNED_BY_AVAILABILITY'; end if;
+  select count(*) into n from public.get_available_slots(
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','2027-01-10',null,180,30
+  ) where starts_at='2027-01-10 17:30+00';
+  if n<>0 then raise exception 'PROTEIN_GAP_SLOT_WRONGLY_RETURNED'; end if;
   begin
     perform public.create_booking(
       '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
