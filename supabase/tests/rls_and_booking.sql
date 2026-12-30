@@ -40,6 +40,9 @@ insert into public.business_hours(tenant_id,weekday,opens_at,closes_at,is_closed
 insert into public.customers(id,tenant_id,full_name) values
  ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Customer Alpha'),
  ('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Customer Beta');
+insert into public.conversations(id,tenant_id,customer_id,channel,subject) values
+ ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','manual','Alpha conversation'),
+ ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','manual','Beta conversation');
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -51,6 +54,23 @@ begin
   if n <> 1 then raise exception 'RLS_TENANT_READ_ISOLATION_FAILED: %', n; end if;
   select count(*) into n from public.customers;
   if n <> 1 then raise exception 'RLS_CUSTOMER_READ_ISOLATION_FAILED: %', n; end if;
+  select count(*) into n from public.conversations;
+  if n <> 1 then raise exception 'RLS_CONVERSATION_READ_ISOLATION_FAILED: %', n; end if;
+  perform public.set_conversation_handoff(
+    '10000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000001',
+    true,
+    (select id from public.memberships where tenant_id='10000000-0000-0000-0000-000000000001' and user_id=auth.uid())
+  );
+  select count(*) into n from public.conversations
+    where id='50000000-0000-0000-0000-000000000001' and human_takeover=true;
+  if n <> 1 then raise exception 'CONVERSATION_HANDOFF_FAILED'; end if;
+  begin
+    insert into public.messages(tenant_id,conversation_id,direction,sender_type,body)
+    values ('10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','outbound','staff','unauthorized direct write');
+    raise exception 'DIRECT_MESSAGE_WRITE_WAS_ALLOWED';
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     insert into public.customers(tenant_id,full_name)
@@ -219,6 +239,15 @@ begin
     get stacked diagnostics msg = message_text;
     if msg <> 'TENANT_MUST_RETAIN_ACTIVE_OWNER' then raise; end if;
   end;
+
+  select count(*) into n from public.reminder_jobs
+    where tenant_id='10000000-0000-0000-0000-000000000001'
+      and appointment_id=first_booking and reminder_type='appointment_4h' and status='queued';
+  if n <> 1 then raise exception 'APPOINTMENT_REMINDER_NOT_ENQUEUED'; end if;
+  select count(*) into n from public.reminder_jobs
+    where tenant_id='10000000-0000-0000-0000-000000000001'
+      and appointment_id=cancelled_booking and status='cancelled';
+  if n <> 1 then raise exception 'CANCELLED_BOOKING_REMINDER_NOT_CANCELLED'; end if;
 
   select count(*) into n from public.audit_events
     where tenant_id='10000000-0000-0000-0000-000000000001'
