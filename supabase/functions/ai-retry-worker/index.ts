@@ -12,7 +12,7 @@ Deno.serve(async(request)=>{
    if(!conversation||conversation.human_takeover||["resolved","archived"].includes(conversation.state)){
     await db.from("ai_conversation_runs").update({status:"completed",finished_at:new Date().toISOString(),locked_at:null,last_error:null}).eq("id",run.id);skipped++;continue;
    }
-   const response=await fetch(url+"/functions/v1/ai-receptionist",{method:"POST",headers:{"Authorization":"Bearer "+key,"apikey":key,"Content-Type":"application/json","x-internal-worker-secret":secret},body:JSON.stringify({tenantId:run.tenant_id,conversationId:run.conversation_id})});
+   const response=await fetch(url+"/functions/v1/ai-receptionist",{method:"POST",headers:{"Authorization":"Bearer "+key,"apikey":key,"Content-Type":"application/json","x-internal-worker-secret":secret},body:JSON.stringify({tenantId:run.tenant_id,conversationId:run.conversation_id,retryRunId:run.id})});
    if(!response.ok){await db.from("ai_conversation_runs").update({status:"failed",finished_at:new Date().toISOString(),locked_at:null,last_error:"AI retry HTTP "+response.status}).eq("id",run.id);failed++;continue;}
    retried++;completed++;
   }catch(error){await db.from("ai_conversation_runs").update({status:"failed",finished_at:new Date().toISOString(),locked_at:null,last_error:String(error).slice(0,1000)}).eq("id",run.id);failed++;}
