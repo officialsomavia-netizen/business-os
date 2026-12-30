@@ -41,6 +41,7 @@ insert into public.business_hours(tenant_id,weekday,opens_at,closes_at,is_closed
 insert into public.customers(id,tenant_id,full_name) values
  ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Customer Alpha'),
  ('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Customer Beta');
+insert into public.business_faqs(tenant_id,question,answer,locale) values('10000000-0000-0000-0000-000000000001','What are your hours?','We are open according to the weekly schedule.','en');
 insert into public.products(id,tenant_id,name,sku,cost_price,sale_price,stock_on_hand,low_stock_threshold) values
  ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Shampoo','SH-001',10,25,5,2);
 insert into public.channel_connections(id,tenant_id,channel,display_name,external_account_id,credential_secret_name,status) values
@@ -58,6 +59,8 @@ begin
   select count(*) into n from public.tenants;
   if n <> 1 then raise exception 'RLS_TENANT_READ_ISOLATION_FAILED: %', n; end if;
   select count(*) into n from public.customers;
+  select count(*) into n from public.business_faqs;
+  if n <> 1 then raise exception 'TENANT_FAQ_READ_FAILED: %',n; end if;
   if n <> 1 then raise exception 'RLS_CUSTOMER_READ_ISOLATION_FAILED: %', n; end if;
   -- Sales calculate from catalog prices and update inventory atomically.
   sale_id := public.create_product_sale(
