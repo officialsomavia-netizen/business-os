@@ -133,6 +133,8 @@ begin
  if actor is null then raise exception 'AUTHENTICATION_REQUIRED' using errcode='42501'; end if;
  if not public.has_tenant_role(p_tenant_id,array['owner','manager']) then raise exception 'MANAGER_REQUIRED' using errcode='42501'; end if;
  if p_movement_type not in ('purchase','sale','usage','adjustment','return') or p_quantity_delta=0 then raise exception 'INVALID_STOCK_MOVEMENT' using errcode='22023'; end if;
+ if p_movement_type in ('purchase','return') and p_quantity_delta<0 then raise exception 'MOVEMENT_DIRECTION_INVALID' using errcode='22023'; end if;
+ if p_movement_type in ('sale','usage') and p_quantity_delta>0 then raise exception 'MOVEMENT_DIRECTION_INVALID' using errcode='22023'; end if;
  select * into product from public.products where tenant_id=p_tenant_id and id=p_product_id for update;
  if not found then raise exception 'PRODUCT_NOT_FOUND' using errcode='P0001'; end if;
  if product.stock_on_hand+p_quantity_delta<0 then raise exception 'INSUFFICIENT_STOCK' using errcode='P0001'; end if;
