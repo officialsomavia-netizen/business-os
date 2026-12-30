@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Business OS — تجربة</title>
+<meta name="claude:search" content="Arabic mobile demo of a salon booking app. Add sample customers and book, edit or cancel appointments with conflict rules. Data stays in the viewer's browser.">
+<style>
+:root{color-scheme:light;--bg:#F5F3EC;--card:#fff;--ink:#14251D;--head:#14251D;--sage:#526B59;--gold:#C5A879;--bad:#9b2c2c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1a14;--card:#19281f;--ink:#F5F3EC;--head:#22382c;--bad:#ff9b9b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1a14;--card:#19281f;--ink:#F5F3EC;--head:#22382c;--bad:#ff9b9b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+header{background:var(--head);color:#F5F3EC;padding:14px;border-bottom:4px solid var(--gold)}
+main{max-width:560px;margin:auto;padding:12px}
+form,.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px}
+label{display:block;margin-bottom:8px}input,select,button{font:inherit;width:100%;padding:10px;border-radius:8px;border:1px solid var(--sage);background:var(--card);color:var(--ink)}
+button{background:var(--sage);color:#fff;width:auto;min-width:80px}.row{display:flex;gap:8px;flex-wrap:wrap}
+#msg{color:var(--bad);font-weight:600;margin:8px 0;white-space:pre-line}small{opacity:.8}
+</style></head><body>
+<header><b>صالون نهيلة — Business OS</b><br><small>نسخة تجريبية: ما تدخلش معلومات زبناء حقيقيين</small></header>
+<main>
+<div id="msg" role="alert"></div>
+<form id="cf"><b>زبون جديد</b><label>الاسم <input id="cn" required></label><label>الهاتف <input id="cp" inputmode="tel" required></label><button>زيد الزبون</button></form>
+<form id="bf"><b id="bt">حجز جديد</b>
+<label>الزبون <select id="c" required></select></label><label>الخدمة <select id="s"></select></label>
+<label id="dl">مدة البروتين بالدقائق <input id="d" type="number" min="120" max="240" value="120"></label>
+<label>الموظفة/الموظف <select id="e"></select></label>
+<label>اليوم <input id="day" type="date" required></label><label>الساعة <input id="h" type="time" value="12:00" required></label>
+<div class="row"><button>سجّل الحجز</button><button type="button" id="no" hidden>رجوع</button></div></form>
+<label>مواعيد يوم <input id="view" type="date"></label><div id="list"></div>
+<button id="reset">مسح بيانات التجربة</button>
+</main>
+<script>
+const SV=[['قص الشعر',20,60],['صباغة',150,60],['بروتين (ابتداءً من)',1000,120],['حواجب',20,60],['إزالة شعر الشارب',15,60],['ماشيطا',250,60],['تيفران',50,60]],TEAM=['نهيلة','سعيدة','دعاء','مالك'],$=i=>document.getElementById(i);
+const fresh=()=>({c:[['زبونة تجريبية','0600000000']],a:[]});
+let db=fresh(),edit=null,ask=null;
+try{db=JSON.parse(localStorage.bos)||db}catch(x){}
+const keep=()=>{try{localStorage.bos=JSON.stringify(db)}catch(x){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const n=new Date(),today=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const opt=l=>l.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');
+const mins=t=>t.split(':').reduce((h,m)=>h*60+ +m);
+function check(b){const s=mins(b.h),e=s+b.d;
+if(b.s==2&&!(b.d>=120&&b.d<=240))return'مدة البروتين بين 120 و240 دقيقة';
+if(s<720||e>1380)return'الموعد خاصو يكون بين 12:00 و23:00';
+const live=db.a.filter((a,i)=>i!==edit&&!a.x),over=live.filter(a=>a.day==b.day&&mins(a.h)<e&&mins(a.h)+a.d>s);
+if(over.some(a=>a.e==b.e))return'هاد الشخص عندو موعد فنفس الوقت';
+const at=a=>Date.parse(a.day+'T'+a.h+'Z');
+if(b.s==2&&live.some(a=>a.s==2&&Math.abs(at(a)-at(b))<216e5))return'خاص 6 ساعات على الأقل بين بداية مواعيد البروتين';
+if([s,...over.map(a=>mins(a.h)).filter(x=>x>s)].some(p=>over.filter(a=>mins(a.h)<=p&&p<mins(a.h)+a.d).length>=2))return'الصالون عامر: جوج زبناء فنفس الوقت'}
+function draw(){const c=$('c').value;$('c').innerHTML=opt(db.c.map(x=>x[0]+' — '+x[1]));if(c)$('c').value=c;
+$('dl').hidden=$('s').value!=2;$('no').hidden=edit===null;$('bt').textContent=edit===null?'حجز جديد':'تعديل الحجز';
+const l=db.a.map((a,i)=>[a,i]).filter(([a])=>a.day==$('view').value).sort((x,y)=>x[0].h.localeCompare(y[0].h));
+$('list').innerHTML=l.map(([a,i])=>`<div class="card"><b>${a.h} — ${esc(db.c[a.c][0])}</b><br>${SV[a.s][0]} • ${TEAM[a.e]} • ${a.d} دقيقة • ${SV[a.s][1]} DH<br>${a.x?'ملغي':`مسجل<div class="row"><button data-e="${i}">بدّل</button><button data-x="${i}">${ask===i?'أكد الإلغاء':'إلغي'}</button></div>`}</div>`).join('')||'<div class="card">ما كاين حتى موعد فهاد النهار.</div>'}
+$('s').innerHTML=opt(SV.map(x=>x[0]));$('e').innerHTML=opt(TEAM);$('day').value=$('view').value=today;
+$('s').onchange=$('view').onchange=draw;
+$('cf').onsubmit=ev=>{ev.preventDefault();const p=$('cp').value.replace(/\D/g,'').replace(/^212/,'0');
+let m=p.length<9?'رقم الهاتف ناقص':db.c.some(x=>x[1]==p)?'هاد الرقم مسجل من قبل':'';
+if(!m){db.c.push([$('cn').value.trim(),p]);keep();ev.target.reset();draw();$('c').value=db.c.length-1}$('msg').textContent=m||'✓ تزاد الزبون';scrollTo(0,0)};
+$('bf').onsubmit=ev=>{ev.preventDefault();const s=+$('s').value,b={c:+$('c').value,s,e:+$('e').value,day:$('day').value,h:$('h').value,d:s==2?+$('d').value:SV[s][2]},m=check(b);
+if(!m){if(edit===null)db.a.push(b);else db.a[edit]=b;edit=null;keep();$('view').value=b.day;draw()}$('msg').textContent=m||'✓ تسجل الحجز';scrollTo(0,0)};
+$('no').onclick=()=>{edit=null;draw()};
+$('list').onclick=ev=>{const d=ev.target.dataset;
+if(d.e){edit=+d.e;const a=db.a[edit];for(const k of['c','s','e','d','day','h'])$(k).value=a[k];draw();scrollTo(0,0)}
+if(d.x){const i=+d.x;if(ask===i){db.a[i].x=1;ask=null;if(edit===i)edit=null;keep()}else ask=i;draw()}};
+$('reset').onclick=()=>{db=fresh();edit=ask=null;keep();draw();$('msg').textContent='تمسحات بيانات التجربة';scrollTo(0,0)};
+draw();
+</script></body></html>
