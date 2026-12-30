@@ -45,10 +45,10 @@ Deno.serve(async (request) => {
       if(runError.code!=="23505") throw runError;
       const {data:existing}=await supabase.from("ai_conversation_runs").select("id,status,started_at,attempts")
         .eq("tenant_id",body.tenantId).eq("inbound_message_id",inbound.id).single();
-      if(!existing||existing.status==="completed"||(existing.status==="processing"&&Date.now()-new Date(existing.started_at).getTime()<300000))
+      if(!existing||existing.status==="completed"||(existing.status==="processing"&&Date.now()-new Date(existing.started_at).getTime()<300000&&Number(body.retryRunId)!==existing.id))
         return json({status:"skipped",reason:"already_processed"},200);
       runId=existing.id;
-      await supabase.from("ai_conversation_runs").update({status:"processing",attempts:(existing.attempts??1)+1,started_at:new Date().toISOString(),locked_at:new Date().toISOString(),last_error:null}).eq("id",runId);
+      await supabase.from("ai_conversation_runs").update({status:"processing",attempts:Number(body.retryRunId)===existing.id?existing.attempts:(existing.attempts??1)+1,started_at:new Date().toISOString(),locked_at:new Date().toISOString(),last_error:null}).eq("id",runId);
     } else runId=run.id;
 
     const {data:tenant}=await supabase.from("tenants").select("name,timezone").eq("id",body.tenantId).single();
