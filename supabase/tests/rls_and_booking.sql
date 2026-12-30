@@ -167,6 +167,12 @@ begin
     '2027-01-10 12:00+00',180,1200);
   select count(*) into n from public.get_available_slots(
     '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002','2027-01-10',
+    '30000000-0000-0000-0000-000000000004',null,30,first_booking
+  ) where starts_at='2027-01-10 12:00+00';
+  if n=0 then raise exception 'RESCHEDULE_AVAILABILITY_DID_NOT_EXCLUDE_CURRENT_BOOKING'; end if;
+  select count(*) into n from public.get_available_slots(
+    '10000000-0000-0000-0000-000000000001',
     '20000000-0000-0000-0000-000000000001','2027-01-10',null,180,30
   ) where starts_at='2027-01-10 18:00+00';
   if n=0 then raise exception 'SIX_HOUR_BOUNDARY_NOT_RETURNED_BY_AVAILABILITY'; end if;
