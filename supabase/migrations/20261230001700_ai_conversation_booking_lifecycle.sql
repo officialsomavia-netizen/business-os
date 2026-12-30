@@ -13,6 +13,7 @@ begin
  if not found then raise exception 'CONVERSATION_NOT_FOUND' using errcode='P0001'; end if;
  if conversation.human_takeover then raise exception 'HUMAN_TAKEOVER_ACTIVE' using errcode='P0001'; end if;
  if conversation.state in ('resolved','archived') then raise exception 'CONVERSATION_NOT_ACTIVE' using errcode='P0001'; end if;
+ if conversation.state in ('resolved','archived') then raise exception 'CONVERSATION_NOT_ACTIVE' using errcode='P0001'; end if;
  select * into booking from public.appointments
  where tenant_id=p_tenant_id and id=p_appointment_id and customer_id=conversation.customer_id for update;
  if not found then raise exception 'BOOKING_NOT_FOUND_FOR_CUSTOMER' using errcode='P0001'; end if;
