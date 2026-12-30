@@ -219,3 +219,37 @@ revoke all on function public.record_expense(uuid,text,text,numeric,text,timesta
 grant execute on function public.record_stock_movement(uuid,uuid,text,numeric,text,numeric) to authenticated;
 grant execute on function public.create_product_sale(uuid,uuid,jsonb,text,text) to authenticated;
 grant execute on function public.record_expense(uuid,text,text,numeric,text,timestamptz,uuid) to authenticated;
+
+-- Stock balances are mutated only by trusted transactional stock/sale functions.
+create or replace function public.guard_product_stock_balance()
+returns trigger
+language plpgsql
+set search_path=public,pg_temp
+as $$
+begin
+  if tg_op='INSERT' and new.stock_on_hand<>0 and current_user not in ('postgres','service_role') then
+    raise exception 'INITIAL_STOCK_REQUIRES_MOVEMENT' using errcode='42501';
+  end if;
+  if tg_op='UPDATE' and new.stock_on_hand is distinct from old.stock_on_hand
+     and current_user not in ('postgres','service_role') then
+    raise exception 'STOCK_BALANCE_REQUIRES_MOVEMENT' using errcode='42501';
+  end if;
+  return new;
+end;
+$$;
+create trigger products_guard_stock_balance
+before insert or update of stock_on_hand on public.products
+for each row execute function public.guard_product_stock_balance();
+
+create or replace function public.prevent_stock_movement_mutation()
+returns trigger
+language plpgsql
+set search_path=public,pg_temp
+as $$
+begin
+  raise exception 'STOCK_MOVEMENTS_ARE_APPEND_ONLY' using errcode='P0001';
+end;
+$$;
+create trigger stock_movements_immutable
+before update or delete on public.stock_movements
+for each row execute function public.prevent_stock_movement_mutation();
