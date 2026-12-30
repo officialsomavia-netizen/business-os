@@ -1,10 +1,11 @@
 -- PostgreSQL integration tests for tenant isolation and trusted booking commands.
 \set ON_ERROR_STOP on
 
-insert into auth.users(id) values
- ('00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-000000000002'),
- ('00000000-0000-0000-0000-000000000003')
+insert into auth.users(id,email) values
+ ('00000000-0000-0000-0000-000000000001','owner@alpha.test'),
+ ('00000000-0000-0000-0000-000000000002','owner@beta.test'),
+ ('00000000-0000-0000-0000-000000000003','third@alpha.test'),
+ ('00000000-0000-0000-0000-000000000004','invitee@alpha.test')
 on conflict do nothing;
 
 insert into public.tenants(id,name,slug,max_concurrent_clients) values
@@ -50,7 +51,7 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 
 do $$
-declare n integer; msg text; first_booking uuid; second_booking uuid; cancelled_booking uuid; sale_id uuid; expense_id uuid;
+declare n integer; msg text; first_booking uuid; second_booking uuid; cancelled_booking uuid; sale_id uuid; expense_id uuid; invitation_token text; invitation_id uuid;
 begin
   select count(*) into n from public.tenants;
   if n <> 1 then raise exception 'RLS_TENANT_READ_ISOLATION_FAILED: %', n; end if;
@@ -299,7 +300,38 @@ begin
     where tenant_id='10000000-0000-0000-0000-000000000001'
       and action in ('booking.created','booking.rescheduled','booking.cancelled');
   if n < 6 then raise exception 'BOOKING_AUDIT_EVENTS_MISSING: %',n; end if;
+  select invitation_id,invitation_token into invitation_id,invitation_token
+    from public.create_tenant_invitation('10000000-0000-0000-0000-000000000001','invitee@alpha.test','staff');
+  perform set_config('test.invitation_token',invitation_token,false);
+
 end $$;
+
+-- A different email cannot redeem an invitation; the invited identity can.
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $
+declare msg text;
+begin
+  begin
+    perform public.accept_tenant_invitation(current_setting('test.invitation_token'));
+    raise exception 'INVITATION_EMAIL_MISMATCH_WAS_ALLOWED';
+  exception when sqlstate '42501' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'INVITATION_EMAIL_MISMATCH' then raise; end if;
+  end;
+end $;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $
+declare membership_id uuid;
+begin
+  membership_id:=public.accept_tenant_invitation(current_setting('test.invitation_token'));
+  if not exists(select 1 from public.memberships where id=membership_id and role='staff' and status='active') then
+    raise exception 'INVITATION_ACCEPTANCE_FAILED';
+  end if;
+end $;
 
 -- Force one reminder due so the trusted worker claim/complete path is exercised.
 reset role;
