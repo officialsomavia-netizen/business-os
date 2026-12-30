@@ -2,7 +2,7 @@ import{createClient}from"https://esm.sh/@supabase/supabase-js@2.49.1";
 Deno.serve(async(request)=>{
  if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
  const secret=Deno.env.get("INTERNAL_WORKER_SECRET");if(!secret||request.headers.get("x-internal-worker-secret")!==secret)return json({error:"UNAUTHORIZED"},401);
- const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),version=Deno.env.get("META_GRAPH_API_VERSION");
+ const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),version=Deno.env.get("META_GRAPH_API_VERSION"),templateName=Deno.env.get("WHATSAPP_REMINDER_TEMPLATE_NAME"),language=Deno.env.get("WHATSAPP_TEMPLATE_LANGUAGE");
  if(!url||!key)return json({error:"SUPABASE_CONFIGURATION_MISSING"},503);
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const{data:jobs,error}=await db.rpc("claim_due_reminder_jobs",{p_limit:50});
@@ -27,10 +27,10 @@ Deno.serve(async(request)=>{
    const timeText=new Intl.DateTimeFormat("fr-MA",{timeZone:zone,hour:"2-digit",minute:"2-digit"}).format(new Date(appointment.starts_at));
    const business=tenant?.name??"votre établissement";
    const serviceName=service?.name??"votre rendez-vous";
-   const textBody="تذكير من "+business+": عندك موعد ديال "+serviceName+" نهار "+dateText+" مع "+timeText+". إلا بغيتي تبدل الموعد تواصل معانا.";
+   if(!templateName||!language)throw new Error("WHATSAPP_REMINDER_TEMPLATE_NOT_CONFIGURED");
    const response=await fetch("https://graph.facebook.com/"+version+"/"+connection.external_account_id+"/messages",{
     method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-    body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:String(customer.phone_e164).replace(/^\\+/,""),type:"text",text:{preview_url:false,body:textBody}}),
+    body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:String(customer.phone_e164).replace(/^\\+/,""),type:"template",template:{name:templateName,language:{code:language},components:[{type:"body",parameters:[{type:"text",text:String(business).slice(0,80)},{type:"text",text:String(serviceName).slice(0,80)},{type:"text",text:dateText},{type:"text",text:timeText}]}]}}),
     signal:AbortSignal.timeout(20000)
    });
    if(!response.ok)throw new Error("WHATSAPP_HTTP_"+response.status);
