@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 type ToolCall = { id: string; function: { name: string; arguments: string } };
 type Slot = { starts_at: string; ends_at: string; staff_id: string; staff_name: string };
 const tools = [
+  { type:"function", function:{ name:"get_business_hours", description:"Read the configured weekly opening hours and timezone. Never guess closed days or opening times.", parameters:{type:"object",properties:{},additionalProperties:false} } },
   { type:"function", function:{ name:"list_faqs", description:"Read the business-approved FAQ and policies. Use these answers instead of guessing.", parameters:{type:"object",properties:{},additionalProperties:false} } },
   { type:"function", function:{ name:"list_services", description:"List the active services and their exact configured prices and durations.", parameters:{type:"object",properties:{},additionalProperties:false} } },
   { type:"function", function:{ name:"find_available_slots", description:"Find authoritative available appointment slots for a date. Never invent availability.", parameters:{type:"object",properties:{serviceId:{type:"string"},date:{type:"string",description:"YYYY-MM-DD"},staffId:{type:"string"},proteinDurationMinutes:{type:"integer",enum:[120,180,240]}},required:["serviceId","date"],additionalProperties:false} } },
@@ -59,7 +60,7 @@ Deno.serve(async (request) => {
     const customer=Array.isArray(conversation.customers)?conversation.customers[0]:conversation.customers;
     const systemPrompt=`You are the official receptionist for ${tenant?.name??"this business"}.
 Reply in the customer's language: Moroccan Darija when they use Darija, Arabic when Arabic, French when French.
-Be warm, concise, professional and honest. You may only quote services and prices returned by list_services. Use list_faqs for business policies, opening rules and common questions; if the answer is not documented, ask a clarifying question or hand off.
+Be warm, concise, professional and honest. You may only quote services and prices returned by list_services. Use get_business_hours for opening times and list_faqs for other business policies and common questions; if the answer is not documented, ask a clarifying question or hand off.
 Never invent a price, duration, employee, date or available time. Availability comes only from find_available_slots.
 Bookings created by the tool have pending status; tell the customer their request is registered and awaiting business confirmation, never say it is confirmed.
 Only create a booking after the customer explicitly confirms the exact date, time, service and selected staff slot. Only cancel or reschedule after explicit confirmation. Before cancellation or rescheduling, list the customer's upcoming bookings and identify the exact appointment.
@@ -115,6 +116,13 @@ Current customer: ${customer?.full_name??"unknown"}.
 });
 
 async function executeTool(db:any,tenantId:string,conversationId:string,customerId:string,name:string,args:Record<string,unknown>){
+  if(name==="get_business_hours"){
+    const [{data:hours,error:hoursError},{data:tenant,error:tenantError}]=await Promise.all([
+      db.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("tenant_id",tenantId).order("weekday"),
+      db.from("tenants").select("timezone").eq("id",tenantId).single()
+    ]);
+    if(hoursError)throw hoursError;if(tenantError)throw tenantError;return {ok:true,timezone:tenant.timezone,hours:hours??[]};
+  }
   if(name==="list_faqs"){
     const {data,error}=await db.from("business_faqs").select("question,answer,locale,keywords").eq("tenant_id",tenantId).eq("is_active",true).order("created_at",{ascending:false}).limit(100);
     if(error)throw error;return {ok:true,faqs:data??[]};
