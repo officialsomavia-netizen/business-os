@@ -21,7 +21,8 @@ export default function App(){
  const [appointments,setAppointments]=useState<Appointment[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[services,setServices]=useState<Service[]>([]),[staff,setStaff]=useState<Staff[]>([]);
  const [loading,setLoading]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const [modal,setModal]=useState<'customer'|'booking'|'reschedule'|null>(null),[selected,setSelected]=useState<Appointment|null>(null),[search,setSearch]=useState('');
- const [customerName,setCustomerName]=useState(''),[phone,setPhone]=useState('');\n const [newTenantName,setNewTenantName]=useState(''),[newTenantSlug,setNewTenantSlug]=useState('');
+ const [customerName,setCustomerName]=useState(''),[phone,setPhone]=useState('');
+ const [newTenantName,setNewTenantName]=useState(''),[newTenantSlug,setNewTenantSlug]=useState('');
  const [customerId,setCustomerId]=useState(''),[serviceId,setServiceId]=useState(''),[staffId,setStaffId]=useState(''),[start,setStart]=useState(''),[duration,setDuration]=useState('180'),[quote,setQuote]=useState(''),[note,setNote]=useState('');
  const [cancelReason,setCancelReason]=useState('');
  useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>subscription.unsubscribe();},[]);
