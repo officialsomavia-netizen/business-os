@@ -6,9 +6,9 @@ export default async function HomePage(){
  const{membership,memberships}=await getTenantContext(supabase,user.id);if(!membership)redirect("/onboarding");
  const tenant=Array.isArray(membership.tenants)?membership.tenants[0]:membership.tenants;const tenantId=membership.tenant_id;const{start:from,end:to}=zonedDayRange(new Date(),tenant?.timezone??"Africa/Casablanca");
  const[{count:todayCount},{count:pendingCount},{data:appointments},{count:customersCount},{count:servicesCount}]=await Promise.all([
- supabase.from("appointments").select("*",{count:"exact",head:true}).eq("tenant_id",tenantId).gte("starts_at",from.toISOString()).lt("starts_at",to.toISOString()).neq("status","cancelled"),
+ supabase.from("appointments").select("*",{count:"exact",head:true}).eq("tenant_id",tenantId).gte("starts_at",from).lt("starts_at",to).neq("status","cancelled"),
  supabase.from("appointments").select("*",{count:"exact",head:true}).eq("tenant_id",tenantId).eq("status","pending"),
- supabase.from("appointments").select("id,starts_at,status,price_amount,customers(full_name),services(name),staff(display_name)").eq("tenant_id",tenantId).gte("starts_at",from.toISOString()).lt("starts_at",to.toISOString()).order("starts_at").limit(8),
+ supabase.from("appointments").select("id,starts_at,status,price_amount,customers(full_name),services(name),staff(display_name)").eq("tenant_id",tenantId).gte("starts_at",from).lt("starts_at",to).order("starts_at").limit(8),
  supabase.from("customers").select("*",{count:"exact",head:true}).eq("tenant_id",tenantId),
  supabase.from("services").select("*",{count:"exact",head:true}).eq("tenant_id",tenantId).eq("is_active",true)
  ]);
