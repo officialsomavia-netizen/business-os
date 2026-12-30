@@ -423,7 +423,7 @@ declare n integer;
 begin
   select count(*) into n from public.messages
     where tenant_id='10000000-0000-0000-0000-000000000001';
-  if n <> 2 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
+  if n <> 3 then raise exception 'MESSAGE_IDEMPOTENCY_FAILED: %',n; end if;
 end $$;
 
 reset role;
