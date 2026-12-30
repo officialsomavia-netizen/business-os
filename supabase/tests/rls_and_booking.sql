@@ -359,6 +359,16 @@ begin
   if not exists(select 1 from public.staff where public.staff.membership_id=created_membership_id and tenant_id='10000000-0000-0000-0000-000000000001') then
     raise exception 'STAFF_PROFILE_NOT_CREATED_ON_ACCEPTANCE';
   end if;
+  begin
+    perform public.set_appointment_status(
+      '10000000-0000-0000-0000-000000000001',
+      (select id from public.appointments where tenant_id='10000000-0000-0000-0000-000000000001' and starts_at='2027-01-11 16:00+00'),
+      'confirmed',null);
+    raise exception 'STAFF_WAS_ALLOWED_TO_CHANGE_APPOINTMENT_STATUS';
+  exception when sqlstate '42501' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'MANAGER_REQUIRED' then raise; end if;
+  end;
 end $$;
 
 -- Force one reminder due so the trusted worker claim/complete path is exercised.
