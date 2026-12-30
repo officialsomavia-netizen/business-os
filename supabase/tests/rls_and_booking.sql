@@ -337,13 +337,13 @@ reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 do $$
-declare membership_id uuid;
+declare created_membership_id uuid;
 begin
-  membership_id:=public.accept_tenant_invitation(current_setting('test.invitation_token'));
-  if not exists(select 1 from public.memberships where id=membership_id and role='staff' and status='active') then
+  created_membership_id:=public.accept_tenant_invitation(current_setting('test.invitation_token'));
+  if not exists(select 1 from public.memberships where id=created_membership_id and role='staff' and status='active') then
     raise exception 'INVITATION_ACCEPTANCE_FAILED';
   end if;
-  if not exists(select 1 from public.staff where membership_id=membership_id and tenant_id='10000000-0000-0000-0000-000000000001') then
+  if not exists(select 1 from public.staff where public.staff.membership_id=created_membership_id and tenant_id='10000000-0000-0000-0000-000000000001') then
     raise exception 'STAFF_PROFILE_NOT_CREATED_ON_ACCEPTANCE';
   end if;
 end $$;
