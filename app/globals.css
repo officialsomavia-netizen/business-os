@@ -14,3 +14,5 @@
 .tenant-switcher{border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);padding:9px 12px;font-size:12px;max-width:210px}
 
 .appointment-actions{display:grid;gap:8px;min-width:130px}.action-buttons{display:flex;gap:10px}.text-button{background:transparent;border:0;color:var(--sage);font-size:11px;cursor:pointer}.text-button.danger{color:#A33B31}.reschedule-panel{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#FAFAF7;min-width:210px}.reschedule-panel label{display:grid;gap:5px;font-size:10px}.reschedule-panel input,.reschedule-panel select{min-width:0;border:1px solid var(--line);border-radius:7px;padding:8px;background:#fff;font-size:11px}
+
+.faq-list{display:grid;gap:10px;margin-top:20px}.faq-list article{border:1px solid var(--line);border-radius:10px;padding:12px}.faq-list b{font-size:13px}.faq-list p{font-size:12px;color:var(--muted);line-height:1.7;margin:8px 0}.faq-list small{font-size:10px;color:var(--sage)}
