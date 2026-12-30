@@ -7,7 +7,7 @@ Deno.serve(async(request)=>{
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const{data:jobs,error}=await db.rpc("claim_outbound_message_jobs",{p_limit:20});
  if(error)return json({error:"OUTBOX_CLAIM_FAILED"},500);
- let sent=0,failed=0,skipped=0;
+ let sent=0,failed=0;
  for(const job of jobs??[]){
   try{
    const{data:message,error:messageError}=await db.from("messages").select("id,tenant_id,body,content_type,conversation_id,conversations(channel,customer_id,channel_connection_id,customers(phone_e164),channel_connections(channel,external_account_id,credential_secret_name,status))").eq("tenant_id",job.tenant_id).eq("id",job.message_id).single();
@@ -37,6 +37,6 @@ Deno.serve(async(request)=>{
    failed++;
   }
  }
- return json({claimed:jobs?.length??0,sent,failed,skipped},200);
+ return json({claimed:jobs?.length??0,sent,failed},200);
 });
 function json(body:unknown,status=200){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});}
