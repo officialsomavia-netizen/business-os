@@ -157,6 +157,9 @@ begin
   if p_human_takeover and not public.has_tenant_role(p_tenant_id,array['owner','manager','staff']) then
     raise exception 'HANDOFF_NOT_ALLOWED' using errcode='42501';
   end if;
+  if not p_human_takeover and not public.has_tenant_role(p_tenant_id,array['owner','manager']) then
+    raise exception 'OWNER_OR_MANAGER_REQUIRED_TO_RESUME_AI' using errcode='42501';
+  end if;
   if p_assigned_membership_id is not null and not exists(
     select 1 from public.memberships m where m.tenant_id=p_tenant_id
       and m.id=p_assigned_membership_id and m.status='active'
