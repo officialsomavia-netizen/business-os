@@ -1,0 +1,18 @@
+"use client";
+import{useState,type FormEvent}from"react";import{useRouter}from"next/navigation";
+type Choice={id:string;name:string;price_type?:string;price_amount?:number;is_protein?:boolean};
+export function BookingForm({tenantId,customers,services,staff}:{tenantId:string;customers:Choice[];services:Choice[];staff:Choice[]}){
+ const router=useRouter();const[customerId,setCustomer]=useState(customers[0]?.id??"");const[serviceId,setService]=useState(services[0]?.id??"");const[staffId,setStaff]=useState(staff[0]?.id??"");const[startsAt,setStarts]=useState("");const[duration,setDuration]=useState("180");const[quote,setQuote]=useState("");const[note,setNote]=useState("");const[error,setError]=useState("");const[busy,setBusy]=useState(false);
+ const service=services.find(s=>s.id===serviceId);const variable=service?.price_type!=="fixed";
+ async function submit(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{if(!startsAt)throw new Error("حدد تاريخ ووقت الموعد");const payload:{tenantId:string;customerId:string;serviceId:string;staffId:string;startsAt:string;proteinDurationMinutes?:number;priceQuote?:number;customerNote?:string}={tenantId,customerId,serviceId,staffId,startsAt:new Date(startsAt).toISOString()};if(service?.is_protein)payload.proteinDurationMinutes=Number(duration);if(variable&&quote)payload.priceQuote=Number(quote);if(note.trim())payload.customerNote=note.trim();const response=await fetch("/api/appointments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok)throw new Error(result.error??"تعذر إنشاء الموعد");setStarts("");setQuote("");setNote("");router.refresh();}catch(e){setError(e instanceof Error?e.message:"وقع خطأ غير متوقع");}finally{setBusy(false);}}
+ if(!customers.length||!services.length||!staff.length)return <div className="empty-state">خاص تزيد زبون وخدمة وموظف قبل تسجيل أول موعد.</div>;
+ return <form className="booking-form" onSubmit={submit}><div className="form-grid">
+ <label>الزبون<select required value={customerId} onChange={e=>setCustomer(e.target.value)}>{customers.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+ <label>الخدمة<select required value={serviceId} onChange={e=>setService(e.target.value)}>{services.map(x=><option key={x.id} value={x.id}>{x.name} · {x.price_type==="fixed"?x.price_amount+" DH":"ثمن متغير"}</option>)}</select></label>
+ <label>الموظف<select required value={staffId} onChange={e=>setStaff(e.target.value)}>{staff.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+ <label>التاريخ والوقت<input required type="datetime-local" value={startsAt} onChange={e=>setStarts(e.target.value)}/></label>
+ {service?.is_protein&&<label>مدة البروتين<select value={duration} onChange={e=>setDuration(e.target.value)}><option value="120">ساعتان</option><option value="180">3 ساعات</option><option value="240">4 ساعات</option></select></label>}
+ {variable&&<label>الثمن المتفق عليه (DH)<input type="number" min={service?.price_amount??0} step="0.01" value={quote} onChange={e=>setQuote(e.target.value)} placeholder={"ابتداء من "+(service?.price_amount??0)+" DH"} required/></label>}
+ </div><label>ملاحظة (اختياري)<input value={note} maxLength={1000} onChange={e=>setNote(e.target.value)} placeholder="معلومات إضافية على الموعد"/></label>
+ {error&&<p className="error-message" role="alert">{error}</p>}<button className="primary-button" disabled={busy}>{busy?"جاري الحفظ...":"تأكيد تسجيل الموعد"}</button></form>;
+}
