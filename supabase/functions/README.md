@@ -20,6 +20,9 @@ Set secrets in the Supabase project (never commit them):
 - `META_APP_SECRET`
 - `WHATSAPP_VERIFY_TOKEN`
 - `META_GRAPH_API_VERSION` — explicitly choose a currently supported Graph API version for the Meta app.
+- `WHATSAPP_TEMPLATE_LANGUAGE` — language code for approved templates.
+- `WHATSAPP_OUTBOUND_TEMPLATE_NAME` — approved one-body-parameter template used for outbound messages outside WhatsApp's 24-hour service window.
+- `WHATSAPP_REMINDER_TEMPLATE_NAME` — approved four-body-parameter appointment reminder template.
 - One Meta WhatsApp access-token secret per connected phone number. Set `channel_connections.credential_secret_name` to that secret's exact environment-variable name. The owner settings screen verifies the secret against Meta before marking the connection active.
 - `AI_API_KEY`
 - `AI_MODEL`
@@ -36,5 +39,5 @@ Invoke `outbound-worker`, `reminder-worker`, and `ai-retry-worker` on a short re
 - Inbound WhatsApp messages are deduplicated by provider message ID.
 - AI run creation and outbound/reminder jobs are durable and retryable.
 - WhatsApp sends are at-least-once. A worker crash after Meta accepts a message but before the database records success can cause a duplicate send; reconcile delivery statuses from Meta webhooks.
-- The current outbound adapter supports WhatsApp text only. Media, templates, Instagram, billing, and channel onboarding UI are not implemented.
+- The current outbound adapter supports WhatsApp text and approved templates. Media, Instagram, billing and full OAuth onboarding are not implemented.
 - No provider secrets or live Supabase project are configured in this repository. A deployment and end-to-end Meta test are still required before live customer use.
