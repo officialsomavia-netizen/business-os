@@ -49,8 +49,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1 \
-            -f supabase/migrations/20261230000100_core_schema.sql
+          for migration in supabase/migrations/*.sql; do
+            echo Applying $migration
+            psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1 -f $migration
+          done
       - name: Run tenant isolation and booking tests
         env:
           PGPASSWORD: postgres
