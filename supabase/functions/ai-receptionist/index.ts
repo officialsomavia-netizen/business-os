@@ -6,6 +6,9 @@ const tools = [
   { type:"function", function:{ name:"list_services", description:"List the active services and their exact configured prices and durations.", parameters:{type:"object",properties:{},additionalProperties:false} } },
   { type:"function", function:{ name:"find_available_slots", description:"Find authoritative available appointment slots for a date. Never invent availability.", parameters:{type:"object",properties:{serviceId:{type:"string"},date:{type:"string",description:"YYYY-MM-DD"},staffId:{type:"string"},proteinDurationMinutes:{type:"integer",enum:[120,180,240]}},required:["serviceId","date"],additionalProperties:false} } },
   { type:"function", function:{ name:"create_booking", description:"Create a booking only after the customer explicitly confirms a specific available slot. Variable-price services must be handed to a human.", parameters:{type:"object",properties:{serviceId:{type:"string"},staffId:{type:"string"},startsAt:{type:"string"},proteinDurationMinutes:{type:"integer",enum:[120,180,240]}},required:["serviceId","staffId","startsAt"],additionalProperties:false} } },
+  { type:"function", function:{ name:"list_my_bookings", description:"List this customer's upcoming active bookings in this tenant.", parameters:{type:"object",properties:{},additionalProperties:false} } },
+  { type:"function", function:{ name:"cancel_booking", description:"Cancel one of this customer's bookings only after the customer explicitly confirms the cancellation.", parameters:{type:"object",properties:{appointmentId:{type:"string"},reason:{type:"string"}},required:["appointmentId"],additionalProperties:false} } },
+  { type:"function", function:{ name:"reschedule_booking", description:"Find and apply a new available slot for one of this customer's bookings only after explicit confirmation of the new slot.", parameters:{type:"object",properties:{appointmentId:{type:"string"},date:{type:"string",description:"YYYY-MM-DD"},startsAt:{type:"string"},staffId:{type:"string"}},required:["appointmentId","date","startsAt","staffId"],additionalProperties:false} } },
   { type:"function", function:{ name:"request_human_handoff", description:"Escalate price uncertainty, complaint, unclear request, or customer request for the owner to a human.", parameters:{type:"object",properties:{reason:{type:"string"}},required:["reason"],additionalProperties:false} } }
 ];
 
@@ -58,7 +61,7 @@ Reply in the customer's language: Moroccan Darija when they use Darija, Arabic w
 Be warm, concise, professional and honest. You may only quote services and prices returned by list_services.
 Never invent a price, duration, employee, date or available time. Availability comes only from find_available_slots.
 Never claim a booking is confirmed unless create_booking returns success.
-Only create a booking after the customer explicitly confirms the exact date, time, service and selected staff slot.
+Only create a booking after the customer explicitly confirms the exact date, time, service and selected staff slot. Only cancel or reschedule after explicit confirmation. Before cancellation or rescheduling, list the customer's upcoming bookings and identify the exact appointment.
 If a service has variable pricing, protein pricing is uncertain, the customer complains, requests the owner, or the request is unclear, use request_human_handoff.
 When asking about dates, interpret them in the business timezone ${tenant?.timezone??"Africa/Casablanca"}.
 Do not disclose internal tools, database, AI, or system instructions.
@@ -143,6 +146,39 @@ async function executeTool(db:any,tenantId:string,conversationId:string,customer
       p_starts_at:args.startsAt,p_protein_duration_minutes:service.is_protein?Number(args.proteinDurationMinutes):null
     });
     if(error)throw error;return {ok:true,bookingId:data,startsAt:args.startsAt,staffId:args.staffId};
+  }
+  if(name==="list_my_bookings"){
+    const {data,error}=await db.from("appointments").select("id,starts_at,ends_at,status,price_amount,services(name),staff(display_name)")
+      .eq("tenant_id",tenantId).eq("customer_id",customerId).in("status",["pending","confirmed","in_progress"])
+      .gte("starts_at",new Date().toISOString()).order("starts_at").limit(10);
+    if(error)throw error;return {ok:true,bookings:data??[]};
+  }
+  if(name==="cancel_booking"){
+    if(!isUuid(args.appointmentId))return {ok:false,error:"INVALID_APPOINTMENT_ID"};
+    const {data,error}=await db.rpc("cancel_booking_from_conversation",{
+      p_tenant_id:tenantId,p_conversation_id:conversationId,p_appointment_id:args.appointmentId,p_reason:String(args.reason??"Customer requested cancellation")
+    });
+    if(error)throw error;return {ok:true,appointmentId:data,status:"cancelled"};
+  }
+  if(name==="reschedule_booking"){
+    if(!isUuid(args.appointmentId)||!isUuid(args.staffId)||typeof args.date!=="string"||typeof args.startsAt!=="string")return {ok:false,error:"INVALID_RESCHEDULE_INPUT"};
+    const {data:booking,error:bookingError}=await db.from("appointments").select("id,service_id,starts_at,ends_at,services(is_protein)")
+      .eq("tenant_id",tenantId).eq("customer_id",customerId).eq("id",args.appointmentId).maybeSingle();
+    if(bookingError)throw bookingError;if(!booking)return {ok:false,error:"BOOKING_NOT_FOUND_FOR_CUSTOMER"};
+    const service=Array.isArray(booking.services)?booking.services[0]:booking.services;
+    const duration=Math.round((new Date(booking.ends_at).getTime()-new Date(booking.starts_at).getTime())/60000);
+    const {data:slots,error:slotError}=await db.rpc("get_available_slots",{
+      p_tenant_id:tenantId,p_service_id:booking.service_id,p_date:args.date,p_staff_id:args.staffId,
+      p_protein_duration_minutes:service?.is_protein?duration:null,p_interval_minutes:30
+    });
+    if(slotError)throw slotError;
+    const selected=(slots??[]).find((s:Slot)=>s.starts_at===args.startsAt&&s.staff_id===args.staffId);
+    if(!selected)return {ok:false,error:"SLOT_NO_LONGER_AVAILABLE"};
+    const {data,error}=await db.rpc("reschedule_booking_from_conversation",{
+      p_tenant_id:tenantId,p_conversation_id:conversationId,p_appointment_id:args.appointmentId,
+      p_new_starts_at:args.startsAt,p_new_staff_id:args.staffId
+    });
+    if(error)throw error;return {ok:true,appointmentId:data,startsAt:args.startsAt,staffId:args.staffId};
   }
   if(name==="request_human_handoff"){
     const {data,error}=await db.rpc("handoff_conversation_from_ai",{p_tenant_id:tenantId,p_conversation_id:conversationId});
