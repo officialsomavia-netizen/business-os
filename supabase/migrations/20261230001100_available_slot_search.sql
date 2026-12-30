@@ -13,7 +13,9 @@ declare svc public.services%rowtype; opening public.business_hours%rowtype;
  salon_timezone text; duration integer; salon_capacity integer;
  local_open timestamptz; local_close timestamptz;
 begin
- if auth.uid() is null or not public.has_tenant_access(p_tenant_id) then
+ if auth.uid() is not null then
+  if not public.has_tenant_access(p_tenant_id) then raise exception 'TENANT_ACCESS_DENIED' using errcode='42501'; end if;
+ elsif coalesce(current_setting('request.jwt.claim.role',true),'')<>'service_role' then
   raise exception 'TENANT_ACCESS_DENIED' using errcode='42501';
  end if;
  if p_interval_minutes is null or p_interval_minutes not between 5 and 120 then raise exception 'INVALID_SLOT_INTERVAL' using errcode='22023'; end if;
@@ -71,4 +73,4 @@ begin
 end;
 $$;
 revoke all on function public.get_available_slots(uuid,uuid,date,uuid,integer,integer) from public;
-grant execute on function public.get_available_slots(uuid,uuid,date,uuid,integer,integer) to authenticated;
+grant execute on function public.get_available_slots(uuid,uuid,date,uuid,integer,integer) to authenticated,service_role;
