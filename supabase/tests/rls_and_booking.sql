@@ -298,7 +298,8 @@ begin
   if reminder_job.id is null then raise exception 'REMINDER_WORKER_CLAIM_FAILED'; end if;
   perform public.complete_reminder_job(reminder_job.id);
 end $worker$;
-do $$
+reset role;
+do $
 declare n integer;
 begin
   select count(*) into n from public.outbound_message_jobs
