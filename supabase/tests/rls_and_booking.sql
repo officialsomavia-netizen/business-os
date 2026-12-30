@@ -426,7 +426,7 @@ begin
   if not exists(select 1 from public.appointments where id=booking_id and status='cancelled') then
     raise exception 'AI_CANCEL_COMMAND_FAILED';
   end if;
-end $;
+end $$;
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Automated reply','ai-message-1');
