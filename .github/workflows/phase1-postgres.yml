@@ -59,3 +59,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -d business_os_test -v ON_ERROR_STOP=1 \
             -f supabase/tests/rls_and_booking.sql
+      - name: Verify concurrent protein booking serialization
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/tests/concurrent_protein_booking.sh
