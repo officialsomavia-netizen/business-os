@@ -10,7 +10,7 @@ begin
  if tg_op<>'UPDATE' then return new; end if;
  if old.status is distinct from new.status and new.status='confirmed' then event_kind:='confirmed';
  elsif old.status is distinct from new.status and new.status='cancelled' then event_kind:='cancelled';
- elsif old.starts_at is distinct from new.starts_at then event_kind:='rescheduled';
+ elsif old.starts_at is distinct from new.starts_at or old.staff_id is distinct from new.staff_id then event_kind:='rescheduled';
  else return new;
  end if;
 
