@@ -310,7 +310,7 @@ end $$;
 reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
-do $
+do $$
 declare msg text;
 begin
   begin
@@ -320,18 +320,18 @@ begin
     get stacked diagnostics msg = message_text;
     if msg <> 'INVITATION_EMAIL_MISMATCH' then raise; end if;
   end;
-end $;
+end $$;
 reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
-do $
+do $$
 declare membership_id uuid;
 begin
   membership_id:=public.accept_tenant_invitation(current_setting('test.invitation_token'));
   if not exists(select 1 from public.memberships where id=membership_id and role='staff' and status='active') then
     raise exception 'INVITATION_ACCEPTANCE_FAILED';
   end if;
-end $;
+end $$;
 
 -- Force one reminder due so the trusted worker claim/complete path is exercised.
 reset role;
@@ -362,7 +362,7 @@ begin
   perform public.complete_reminder_job(reminder_job.id);
 end $worker$;
 reset role;
-do $
+do $$
 declare n integer;
 begin
   select count(*) into n from public.outbound_message_jobs
