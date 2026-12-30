@@ -47,7 +47,7 @@ end;
 $$;
 
 create trigger appointments_customer_notice
-after update of status,starts_at on public.appointments
+after update of status,starts_at,staff_id on public.appointments
 for each row execute function public.notify_customer_about_appointment();
 
 -- AI replies directly in the active conversation; avoid sending a duplicate system notice.
