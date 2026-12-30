@@ -48,7 +48,7 @@ insert into public.channel_connections(id,tenant_id,channel,display_name,externa
  ('70000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','whatsapp','Test WhatsApp','phone-test','TEST_WA_TOKEN','active');
 insert into public.conversations(id,tenant_id,customer_id,channel,channel_connection_id,subject) values
  ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','whatsapp','70000000-0000-0000-0000-000000000001','Alpha conversation'),
- ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','manual','Beta conversation');
+ ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','manual',null,'Beta conversation');
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
