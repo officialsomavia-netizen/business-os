@@ -273,6 +273,7 @@ end $;
 -- AI outbox access is restricted to the server-side service role.
 reset role;
 set role service_role;
+set request.jwt.claim.sub = '';
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Automated reply','ai-message-1');
