@@ -1,11 +1,9 @@
-import Link from "next/link";import {redirect} from "next/navigation";import{CalendarDays,Users,Scissors,MessageSquare,Package,Wallet,ArrowUpLeft,Clock3,Settings}from"lucide-react";import{createSupabaseServerClient}from"@/lib/supabase/server";import{SignOutButton}from"@/components/sign-out";
+import Link from "next/link";import {redirect} from "next/navigation";import{CalendarDays,Users,Scissors,MessageSquare,Package,Wallet,ArrowUpLeft,Clock3,Settings}from"lucide-react";import{createSupabaseServerClient}from"@/lib/supabase/server";import{getTenantContext}from"@/lib/tenant-context";import{SignOutButton}from"@/components/sign-out";
 export const dynamic="force-dynamic";
 export default async function HomePage(){
  let supabase;try{supabase=await createSupabaseServerClient();}catch{return <SetupNotice/>;}
  const{data:{user}}=await supabase.auth.getUser();if(!user)redirect("/login");
- const{data:memberships,error:membershipError}=await supabase.from("memberships").select("tenant_id,role,tenants(id,name,timezone)").eq("user_id",user.id).eq("status","active");
- if(membershipError)return <SetupNotice message="تعذر تحميل مساحة العمل. تحقق من إعداد قاعدة البيانات وسياسات الصلاحيات."/>;
- const membership=memberships?.[0];if(!membership)redirect('/onboarding');
+ const{membership,memberships}=await getTenantContext(supabase,user.id);if(!membership)redirect("/onboarding");
  const tenantId=membership.tenant_id;const now=new Date();const from=new Date(now);from.setHours(0,0,0,0);const to=new Date(from);to.setDate(to.getDate()+1);
  const[{count:todayCount},{count:pendingCount},{data:appointments},{count:customersCount},{count:servicesCount}]=await Promise.all([
  supabase.from("appointments").select("*",{count:"exact",head:true}).eq("tenant_id",tenantId).gte("starts_at",from.toISOString()).lt("starts_at",to.toISOString()).neq("status","cancelled"),
