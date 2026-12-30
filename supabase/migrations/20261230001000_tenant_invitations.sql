@@ -73,6 +73,10 @@ begin
  insert into public.memberships(tenant_id,user_id,role,status)
  values(invitation.tenant_id,actor,invitation.role,'active')
  returning id into membership_id;
+ if invitation.role='staff' then
+  insert into public.staff(tenant_id,membership_id,display_name)
+  values(invitation.tenant_id,membership_id,coalesce(nullif(split_part(actor_email,'@',1),''),'Staff member'));
+ end if;
  update public.tenant_invitations set accepted_at=now(),accepted_by=actor where id=invitation.id;
  insert into public.audit_events(tenant_id,actor_user_id,action,entity_type,entity_id,metadata)
  values(invitation.tenant_id,actor,'membership.invitation_accepted','membership',membership_id,
