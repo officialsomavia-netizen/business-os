@@ -387,7 +387,20 @@ begin
   if not exists(select 1 from public.appointments where id=booking_id and price_amount=20 and created_by is null) then
     raise exception 'AI_BOOKING_COMMAND_FAILED';
   end if;
-end $$;
+  perform public.reschedule_booking_from_conversation(
+    '10000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000001',booking_id,
+    '2027-01-11 15:00+00','30000000-0000-0000-0000-000000000004');
+  if not exists(select 1 from public.appointments where id=booking_id and starts_at='2027-01-11 15:00+00') then
+    raise exception 'AI_RESCHEDULE_COMMAND_FAILED';
+  end if;
+  perform public.cancel_booking_from_conversation(
+    '10000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000001',booking_id,'customer test cancellation');
+  if not exists(select 1 from public.appointments where id=booking_id and status='cancelled') then
+    raise exception 'AI_CANCEL_COMMAND_FAILED';
+  end if;
+end $;
 select public.queue_ai_message(
   '10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000001','Automated reply','ai-message-1');
