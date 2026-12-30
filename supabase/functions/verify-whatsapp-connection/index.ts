@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import{createClient}from"https://esm.sh/@supabase/supabase-js@2.49.1";
 Deno.serve(async(request)=>{
+ if(request.method==="OPTIONS")return new Response("ok",{headers:corsHeaders});
  if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
  const authorization=request.headers.get("Authorization");if(!authorization)return json({error:"UNAUTHENTICATED"},401);
  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),version=Deno.env.get("META_GRAPH_API_VERSION");
@@ -23,4 +24,5 @@ Deno.serve(async(request)=>{
  if(updateError)return json({error:"CONNECTION_STATUS_UPDATE_FAILED"},422);
  return json({verified:true,displayPhoneNumber:result.display_phone_number??null,verifiedName:result.verified_name??null},200);
 });
-function json(body:unknown,status=200){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});}
+const corsHeaders={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+function json(body:unknown,status=200){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...corsHeaders}});}
