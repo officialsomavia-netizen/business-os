@@ -311,6 +311,19 @@ set membership_id = (
 )
 where id='30000000-0000-0000-0000-000000000001';
 
+-- Staff can work with customer records but cannot delete customer history.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $customerperm$
+declare affected integer;
+begin
+  delete from public.customers
+  where id='40000000-0000-0000-0000-000000000001';
+  get diagnostics affected = row_count;
+  if affected <> 0 then raise exception 'STAFF_CUSTOMER_DELETE_WAS_ALLOWED'; end if;
+end $customerperm$;
+reset role;
+
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 do $stafftest$
