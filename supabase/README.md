@@ -30,6 +30,7 @@ Migrations are applied in filename order from `supabase/migrations/`. Treat migr
 - Variable/starting-at prices require an owner or manager quote; starting-at quotes cannot be below the configured floor.
 - Protein duration is bounded to 120–240 minutes and protein starts must be at least six hours apart across the entire tenant, regardless of employee.
 - Staff must be active; where a service has explicit skill assignments, only assigned staff can perform it.
+- Tenant members can read/create/update customer records; only owners and managers can delete customer records, protecting client history from accidental staff deletion.
 - Business hours, salon capacity, and same-staff overlap are enforced in the database.
 - Booking creation, rescheduling, cancellation, and explicit completion write append-only audit events in the same transaction.
 - Completion is a dedicated RPC: owners/managers can complete tenant bookings; staff can complete only bookings assigned to their linked staff profile.
@@ -39,7 +40,7 @@ Migrations are applied in filename order from `supabase/migrations/`. Treat migr
 
 ## Integration tests
 
-GitHub Actions applies every migration to a disposable PostgreSQL 16 instance with a minimal Supabase Auth shim, then runs `supabase/tests/rls_and_booking.sql`. Tests cover tenant read/write isolation, direct-write denial, server-derived prices/durations, protein spacing and rescheduling, capacity, cancellations, business hours, staff eligibility, pricing boundaries, audit writes, tenant bootstrap, and staff denial tests for cross-staff booking creation, cancel and reschedule, plus assigned-only completion.
+GitHub Actions applies every migration to a disposable PostgreSQL 16 instance with a minimal Supabase Auth shim, then runs `supabase/tests/rls_and_booking.sql`. Tests cover tenant read/write isolation, direct-write denial, server-derived prices/durations, protein spacing and rescheduling, capacity, cancellations, business hours, staff eligibility, pricing boundaries, audit writes, tenant bootstrap, and staff denial tests for cross-staff booking creation, cancel and reschedule, plus assigned-only completion and staff denial of customer deletion.
 
 Run the same disposable SQL test manually only against a throwaway PostgreSQL database after applying the migrations:
 
