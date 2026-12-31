@@ -54,7 +54,7 @@ const $=i=>document.getElementById(i),DAYS=['الأحد','الاثنين','ال�
 const fresh=()=>({c:[],a:[],
 s:[['قص الشعر',20,60],['صباغة',150,60],['بروتين',1000,120,1],['حواجب',20,60],['إزالة شعر الشارب',15,60],['ماشيطا',250,60],['تيفران',50,60]].map(([name,price,dur,p])=>({name,price,dur,p:!!p,on:true})),
 t:[{name:'أنا',sk:[0,1,2,3,4,5,6],off:[],on:true}],
-g:{open:'12:00',close:'23:00',cap:2,off:[]},i:[],x:[]});
+g:{open:'12:00',close:'23:00',cap:3,c3:1,off:[]},i:[],x:[],v:[]});
 let db=fresh(),tab='h',edit=null,q='';
 const sb=supabase.createClient('https://cjmazqupgvfaosyjkavf.supabase.co','sb_publishable_LHjpTRRTz2bH5PcPFZAzyA_kHTeXZYH');
 let uid=null,ver=0,signup=false,queue=Promise.resolve();
@@ -63,7 +63,7 @@ if(r.error||!r.data.length){await load();say('ما تسجلش التغيير (م
 async function load(){const u=(await sb.auth.getSession()).data.session?.user;uid=u?.id||null;edit=null;db=fresh();
 if(u){let r=await sb.from('app_data').select('data,version').maybeSingle();
 if(!r.error&&!r.data){db.g.name=u.user_metadata?.business||'';r=await sb.from('app_data').insert({user_id:u.id,data:db}).select('data,version').single()}
-if(r.error){uid=null;draw();return say('مشكل فقاعدة البيانات: '+r.error.message)}db=r.data.data;ver=r.data.version}
+if(r.error){uid=null;draw();return say('مشكل فقاعدة البيانات: '+r.error.message)}db=r.data.data;ver=r.data.version;if(!db.g.c3){db.g.cap=3;db.g.c3=1}}
 draw()}
 function authScreen(){$('nav').innerHTML='';$('v').className='';$('v').innerHTML='<form id="f"><b>'+(signup?'حساب جديد':'تسجيل الدخول')+'</b>'+(signup?inp('biz','سمية المشروع'):'')+inp('u','الإيميل','','email')+inp('pw','كلمة السر (8 حروف على الأقل)','','password','required minlength="8"')+'<button>'+(signup?'Sign up':'دخول')+'</button></form><button id="sw">'+(signup?'عندي حساب':'حساب جديد (Sign up)')+'</button>';
 $('sw').onclick=()=>{signup=!signup;say('');draw()};
@@ -89,7 +89,7 @@ if(s<mins(g.open)||e>mins(g.close))bad.push('خارج أوقات الخدمة');
 const live=db.a.filter((a,i)=>i!==edit&&a.st!='x'),over=live.filter(a=>a.day==b.day&&mins(a.h)<e&&mins(a.h)+a.d>s);
 if(over.some(a=>a.t==b.t))bad.push('عندو موعد آخر فنفس الوقت');
 if(db.s[b.s].p&&live.some(a=>db.s[a.s].p&&Math.abs(at(a)-at(b))<216e5))bad.push('خاص 6 ساعات بين بداية مواعيد البروتين');
-if([s,...over.map(a=>mins(a.h)).filter(x=>x>s)].some(p=>over.filter(a=>mins(a.h)<=p&&p<mins(a.h)+a.d).length>=g.cap))bad.push('الصالون عامر');
+if([s,...over.map(a=>mins(a.h)).filter(x=>x>s)].some(p=>over.filter(a=>mins(a.h)<=p&&p<mins(a.h)+a.d).length>=g.cap))return{hard:'الصالون عامر: أقصى حد '+g.cap+' فنفس الوقت'};
 return{soft:bad.join('، ')}}
 const IC={h:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>',a:'<svg viewBox="0 0 24 24"><path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5"/></svg>',c:'<svg viewBox="0 0 24 24"><path d="M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 4-7 8-7s7 2 8 7"/></svg>',s:'<svg viewBox="0 0 24 24"><path d="M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM8 8l12 12M8 16L20 4"/></svg>',t:'<svg viewBox="0 0 24 24"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M17 8a3 3 0 010 6M18 15c2 1 3 3 3 5"/></svg>',i:'<svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/></svg>',x:'<svg viewBox="0 0 24 24"><path d="M3 6h18v13H3zM3 10h18M7 15h4"/></svg>',g:'<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg>'};
 function draw(){
@@ -105,7 +105,7 @@ if(tab=='c')h=form(x?'تعديل الزبون':'زبون جديد',inp('name','�
 if(tab=='s')h=form(x?'تعديل الخدمة':'خدمة جديدة',inp('name','السمية',x?.name)+inp('price','الثمن (DH)',x?.price,'number','required min="0"')+(x?.p?'<small>البروتين: المدة كتختار فالحجز</small>':inp('dur','المدة (دقيقة)',x?.dur||60,'number','required min="5"'))+boxes('on',[[1,'خدامة']],!x||x.on?[1]:[]))+db.s.map((s,i)=>card(`<b>${esc(s.name)}</b> — ${s.price} DH • ${s.p?'120–240':s.dur} دقيقة ${s.on?'':'• موقفة'}`,i)).join('');
 if(tab=='t')h=form(x?'تعديل الموظف':'موظف جديد',inp('name','السمية',x?.name)+'<p>الخدمات:</p>'+boxes('sk',db.s.map((s,i)=>[i,s.name]),x?.sk||[])+'<p>العطلة:</p>'+boxes('off',days,x?.off||[])+'<p></p>'+boxes('on',[[1,'خدام']],!x||x.on?[1]:[]))+db.t.map((t,i)=>card(`<b>${esc(t.name)}</b> ${t.on?'':'• موقف'}<br><small>${t.sk.map(k=>esc(db.s[k].name)).join('، ')}</small>`,i)).join('');
 if(tab=='g')h=form('الإعدادات',inp('open','الفتح',db.g.open,'time')+inp('close','السد',db.g.close,'time')+inp('goal','هدف الإيرادات الشهري (DH)',db.g.goal||10000,'number','required min="1"')+inp('cap','شحال من زبون فنفس الوقت',db.g.cap,'number','required min="1"')+'<p>أيام العطلة:</p>'+boxes('off',days,db.g.off));
-if(tab=='h'){const D=864e5,T=Date.parse(today),iso=x=>new Date(x).toISOString().slice(0,10),month=today.slice(0,7),sum=l=>l.reduce((m,a)=>m+a.price,0),live=db.a.filter(a=>a.st!='x'&&a.st!='n'),got=db.a.filter(a=>a.st=='d');
+if(tab=='h'){const D=864e5,T=Date.parse(today),iso=x=>new Date(x).toISOString().slice(0,10),month=today.slice(0,7),sum=l=>l.reduce((m,a)=>m+a.price,0),live=db.a.filter(a=>a.st!='x'&&a.st!='n'),got=[...db.a.filter(a=>a.st=='d'),...(db.v||[])];
 const pts=Array.from({length:30},(_,k)=>sum(got.filter(a=>a.day==iso(T-(29-k)*D)))),total=pts.reduce((a,b)=>a+b,0),mx=Math.max(1,...pts),rev=sum(got.filter(a=>a.day.startsWith(month))),goal=db.g.goal||10000,pc=Math.min(100,Math.round(rev/goal*100));
 let run=0;const line=pts.map((v,k)=>{run+=v;return(k*300/29).toFixed(0)+','+(72-run/(total||1)*64).toFixed(0)}).join(' '),md=x=>new Date(x).toLocaleDateString('ar-MA',{day:'numeric',month:'short',timeZone:'UTC'});
 const chart=total?`<div class="ax"><span>المجموع التراكمي</span></div><svg class="area" viewBox="0 0 300 74" preserveAspectRatio="none"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A78BFA" stop-opacity=".45"/><stop offset="1" stop-color="#A78BFA" stop-opacity="0"/></linearGradient></defs><path d="M0 8H300M0 40H300M0 72H300" stroke="#77738C55" stroke-dasharray="3 5"/><polygon points="0,72 ${line} 300,72" fill="url(#gr)"/><polyline points="${line}" fill="none" stroke="#A78BFA" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="ax" dir="ltr"><span>${md(T-29*D)}</span><span>${md(T-14*D)}</span><span>${md(T)}</span></div>`:'<p class="empty">المنحنى غادي يبان ملي تسالي أول موعد وتضغط «سالا».</p>';
@@ -119,7 +119,8 @@ h=`<div class="hi"><small>${new Date().toLocaleDateString('ar-MA',{weekday:'long
 <h2>المواعيد القادمة</h2><div class="line">${next.map(a=>`<div class="ev"><time>${a.h}<small>${a.day==today?'اليوم':md(a.day)}</small></time><div><b>${esc(db.c[a.c].name)}</b><small>${esc(db.s[a.s].name)} • ${esc(db.t[a.t].name)}</small></div></div>`).join('')||'<p class="empty">ما كاين حتى موعد جاي.</p>'}</div>
 <h2>${new Date(T).toLocaleDateString('ar-MA',{month:'long',year:'numeric'})}</h2><section class="card"><div class="cal">${cal}</div></section>`}
 if(tab=='m')h=[['s','الخدمات'],['i','المخزون'],['x','المصاريف'],['g','الإعدادات']].map(([k,l])=>`<button class="wide" data-tab="${k}">${l}</button>`).join('');
-if(tab=='i')h=form(x?'تعديل السلعة':'سلعة جديدة',inp('name','السمية',x?.name)+inp('qty','الكمية',x?.qty,'number','required min="0"')+inp('cost','ثمن الوحدة (DH)',x?.cost,'number','required min="0"')+inp('min','نبهني ملي توصل لـ',x?.min??5,'number','required min="0"'))+db.i.map((i,k)=>card(`<b>${esc(i.name)}</b> — ${i.qty} وحدة • ${i.cost} DH`,k)).join('');
+if(tab=='i')h=form(x?'تعديل السلعة':'سلعة جديدة',inp('name','السمية',x?.name)+inp('qty','الكمية',x?.qty,'number','required min="0"')+inp('cost','ثمن الشرا (DH)',x?.cost,'number','required min="0"')+inp('sell','ثمن البيع (DH)',x?.sell,'number','required min="0"')+inp('min','نبهني ملي توصل لـ',x?.min??5,'number','required min="0"'))+db.i.map((i,k)=>card(`<b>${esc(i.name)}</b><br>${i.qty} وحدة • البيع ${i.sell||0} DH`,k)).join('');
+if(tab=='i'&&edit===null&&db.i.length)h=`<div class="card"><b>بيع منتوج</b>${sel('pi','المنتوج',db.i.map((i,k)=>[k,i.name+' ('+i.qty+') — '+(i.sell||0)+' DH']))}${inp('pq','الكمية',1,'number','min="1"')}<button class="wide" data-sell="1">بيع</button></div>`+h+'<h2>آخر المبيعات</h2>'+((db.v||[]).slice(-10).reverse().map(y=>`<div class="card">${y.day} — ${esc(y.name)} × ${y.qty} — <b>${y.price} DH</b></div>`).join('')||'<p class="empty">مازال ما بعتي والو.</p>');
 if(tab=='x')h=form(x?'تعديل المصروف':'مصروف جديد',inp('name','على شنو',x?.name)+inp('amount','المبلغ (DH)',x?.amount,'number','required min="0"')+inp('day','اليوم',x?.day||today,'date'))+db.x.map((e,k)=>card(`${e.day} — ${esc(e.name)} — <b>${e.amount} DH</b>`,k)).join('');
 $('v').innerHTML=h;$('v').className='t-'+tab;
 if('act'.includes(tab))document.querySelectorAll('#v .card:has([data-e])>b:first-child').forEach(b=>{const n=b.textContent.split('—').pop().trim();b.insertAdjacentHTML('beforebegin',`<span class="av">${esc(n[0]||'•')}</span>`)});
@@ -137,15 +138,16 @@ if(tab=='c'){o={name:v('name'),phone:v('phone').replace(/\D/g,'').replace(/^212/
 if(o.phone.length<9)return say('رقم الهاتف ناقص');if(db.c.some((c,i)=>i!==edit&&c.phone==o.phone))return say('هاد الرقم مسجل من قبل')}
 if(tab=='s'){const p=!!db.s[edit]?.p;o={name:v('name'),price:+v('price'),dur:p?120:+v('dur'),p,on:picked('on').length>0}}
 if(tab=='t')o={name:v('name'),sk:picked('sk'),off:picked('off'),on:picked('on').length>0};
-if(tab=='i')o={name:v('name'),qty:+v('qty'),cost:+v('cost'),min:+v('min')};
+if(tab=='i')o={name:v('name'),qty:+v('qty'),cost:+v('cost'),sell:+v('sell'),min:+v('min')};
 if(tab=='x')o={name:v('name'),amount:+v('amount'),day:v('day')};
-if(tab=='g'){if(v('open')>=v('close'))return say('وقت السد خاصو يكون من بعد الفتح');db.g={name:db.g.name,goal:+v('goal'),open:v('open'),close:v('close'),cap:+v('cap'),off:picked('off')}}
+if(tab=='g'){if(v('open')>=v('close'))return say('وقت السد خاصو يكون من بعد الفتح');db.g={c3:1,name:db.g.name,goal:+v('goal'),open:v('open'),close:v('close'),cap:+v('cap'),off:picked('off')}}
 else if(edit===null)db[tab].push(o);else db[tab][edit]=o;
 edit=null;draw();say('كنسجلو...');keep()}
 document.querySelector('main').onclick=e=>{const d=e.target.dataset;
 const dd=e.target.closest('[data-day]');if(dd){view=dd.dataset.day;tab='a';edit=null;draw();return}const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;edit=null;draw();say('')}
 if(d.e){edit=+d.e;draw();say('')}
 if(d.back){edit=null;draw();say('')}
+if(d.sell){const p=db.i[$('pi').value],q=+$('pq').value;if(!Number.isInteger(q)||q<1)return say('الكمية غالطة');if(q>p.qty)return say('المخزون ما كافيش');if(!p.sell)return say('حدد ثمن البيع: ضغط «بدّل» فالمنتوج');p.qty-=q;(db.v=db.v||[]).push({name:p.name,qty:q,price:q*p.sell,day:today});draw();keep()}
 if(d.st){if(d.st=='x'&&e.target.textContent!='أكد الإلغاء'){e.target.textContent='أكد الإلغاء';return}db.a[d.i].st=d.st;edit=null;keep();draw()}};
 $('out').onclick=async()=>{await sb.auth.signOut();say('');await load()};
 const root=document.documentElement;try{root.classList.toggle('light',localStorage.theme=='light')}catch(x){}
