@@ -78,6 +78,26 @@ begin
     where id=first_booking and price_amount=20 and ends_at='2027-01-10 13:00+00';
   if n <> 1 then raise exception 'SERVER_PRICE_OR_DURATION_DERIVATION_FAILED'; end if;
 
+  -- Completion is explicit, permission-gated, and permanently audited.
+  perform public.complete_booking(
+    '10000000-0000-0000-0000-000000000001', first_booking
+  );
+  select count(*) into n from public.appointments
+    where id=first_booking and status='completed';
+  if n <> 1 then raise exception 'BOOKING_COMPLETION_STATUS_FAILED'; end if;
+  select count(*) into n from public.audit_events
+    where entity_id=first_booking and action='booking.completed';
+  if n <> 1 then raise exception 'BOOKING_COMPLETION_AUDIT_MISSING'; end if;
+  begin
+    perform public.complete_booking(
+      '10000000-0000-0000-0000-000000000001', first_booking
+    );
+    raise exception 'COMPLETED_BOOKING_WAS_COMPLETED_TWICE';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'BOOKING_NOT_COMPLETABLE' then raise; end if;
+  end;
+
   -- Protein appointment: start-to-start gap applies salon-wide across employees.
   second_booking := public.create_booking(
     '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
