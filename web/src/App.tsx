@@ -20,8 +20,9 @@ export default function App(){
  const [tenant,setTenant]=useState<Tenant|null>(null),[tenants,setTenants]=useState<Tenant[]>([]);
  const [appointments,setAppointments]=useState<Appointment[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[services,setServices]=useState<Service[]>([]),[staff,setStaff]=useState<Staff[]>([]);
  const [loading,setLoading]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
- const [modal,setModal]=useState<'customer'|'booking'|'reschedule'|null>(null),[selected,setSelected]=useState<Appointment|null>(null),[search,setSearch]=useState('');
+ const [modal,setModal]=useState<'customer'|'booking'|'reschedule'|'service'|'staff'|null>(null),[selected,setSelected]=useState<Appointment|null>(null),[search,setSearch]=useState('');
  const [customerName,setCustomerName]=useState(''),[phone,setPhone]=useState('');
+ const [serviceName,setServiceName]=useState(''),[servicePrice,setServicePrice]=useState('0'),[servicePriceType,setServicePriceType]=useState<'fixed'|'starting_at'|'quote'>('fixed'),[serviceDuration,setServiceDuration]=useState('60'),[serviceProtein,setServiceProtein]=useState(false),[staffName,setStaffName]=useState('');
  const [newTenantName,setNewTenantName]=useState(''),[newTenantSlug,setNewTenantSlug]=useState('');
  const [customerId,setCustomerId]=useState(''),[serviceId,setServiceId]=useState(''),[staffId,setStaffId]=useState(''),[start,setStart]=useState(''),[duration,setDuration]=useState('180'),[quote,setQuote]=useState(''),[note,setNote]=useState('');
  const [cancelReason,setCancelReason]=useState('');
