@@ -389,6 +389,6 @@ begin
   select count(*) into owner_count from public.memberships
     where tenant_id = new_id and user_id = auth.uid() and role = 'owner' and status = 'active';
   if owner_count <> 1 then raise exception 'TENANT_BOOTSTRAP_OWNER_MEMBERSHIP_FAILED'; end if;
-end $$;
+end $stafftest$;
 reset role;
 select 'phase1_schema_tests_passed' as result;
