@@ -338,6 +338,17 @@ begin
   other_booking := current_setting('test.other_booking')::uuid;
 
   begin
+    perform public.create_booking(
+      '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002',
+      '2027-01-26 12:00+00');
+    raise exception 'STAFF_CREATED_BOOKING_FOR_ANOTHER_EMPLOYEE';
+  exception when sqlstate '42501' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'STAFF_CAN_ONLY_CREATE_OWN_BOOKINGS' then raise; end if;
+  end;
+
+  begin
     perform public.cancel_booking(
       '10000000-0000-0000-0000-000000000001',assigned_booking,'staff cancel');
     raise exception 'STAFF_CANCEL_WAS_ALLOWED';
