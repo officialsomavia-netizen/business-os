@@ -326,7 +326,7 @@ begin
     '2027-01-25 12:00+00');
   perform set_config('test.assigned_booking',assigned_booking::text,false);
   perform set_config('test.other_booking',other_booking::text,false);
-end $stafftest$
+end $stafftest$;
 
 reset role;
 set role authenticated;
@@ -377,7 +377,7 @@ begin
     get stacked diagnostics msg = message_text;
     if msg <> 'STAFF_CAN_ONLY_COMPLETE_ASSIGNED_BOOKINGS' then raise; end if;
   end;
-end $stafftest$
+end $stafftest$;
 
 reset role;
 set role authenticated;
