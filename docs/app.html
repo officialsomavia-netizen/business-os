@@ -220,8 +220,8 @@ g:{open:'12:00',close:'23:00',cap:3,c3:1,off:[]},i:[],x:[],v:[]});
 let db=fresh(),tab='h',edit=null,q='';
 const sb=supabase.createClient('https://cjmazqupgvfaosyjkavf.supabase.co','sb_publishable_LHjpTRRTz2bH5PcPFZAzyA_kHTeXZYH');
 let uid=null,ver=0,signup=false,queue=Promise.resolve();
-const keep=()=>{queue=queue.then(async()=>{const r=await sb.from('app_data').update({data:db,version:ver+1}).eq('user_id',uid).eq('version',ver).select('version');
-if(r.error||!r.data.length){await load();say('ما تسجلش التغيير (مشكل فالشبكة أو تبدل من جهاز آخر). عاود.')}else{ver++;say('✓ تسجل')}})};
+const keep=()=>{queue=queue.then(async()=>{const pending=JSON.parse(JSON.stringify(db));const r=await sb.from('app_data').update({data:pending,version:ver+1}).eq('user_id',uid).eq('version',ver).select('version');
+if(r.error||!r.data.length){db=pending;say('ما تسجلش التغيير. التعديلات باقية فهاد الصفحة وما غاديش نبدلها بنسخة السيرفر. ما تسدش الصفحة؛ خاصنا نحلّو تعارض الحفظ قبل المتابعة.')}else{ver++;say('✓ تسجل')}})};
 async function load(){const u=(await sb.auth.getSession()).data.session?.user;uid=u?.id||null;edit=null;db=fresh();
 if(u){let r=await sb.from('app_data').select('data,version').maybeSingle();
 if(!r.error&&!r.data){db.g.name=u.user_metadata?.business||'';r=await sb.from('app_data').insert({user_id:u.id,data:db}).select('data,version').single()}
