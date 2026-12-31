@@ -297,9 +297,81 @@ begin
 end $$;
 
 reset role;
+
+-- A staff member is linked to one staff profile. Staff may complete only
+-- their own assigned booking; they may not cancel or reschedule bookings.
+insert into public.memberships(tenant_id,user_id,role)
+values ('10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000003','staff');
+update public.staff
+set membership_id = (
+  select id from public.memberships
+  where tenant_id='10000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000003'
+)
+where id='30000000-0000-0000-0000-000000000001';
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $
+declare assigned_booking uuid; other_booking uuid; msg text;
+begin
+  assigned_booking := public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001',
+    '2027-01-25 12:00+00');
+  other_booking := public.create_booking(
+    '10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002',
+    '2027-01-25 12:00+00');
+  perform set_config('test.assigned_booking',assigned_booking::text,false);
+  perform set_config('test.other_booking',other_booking::text,false);
+end $;
+
+reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
-do $$
+do $
+declare assigned_booking uuid; other_booking uuid; msg text;
+begin
+  assigned_booking := current_setting('test.assigned_booking')::uuid;
+  other_booking := current_setting('test.other_booking')::uuid;
+
+  begin
+    perform public.cancel_booking(
+      '10000000-0000-0000-0000-000000000001',assigned_booking,'staff cancel');
+    raise exception 'STAFF_CANCEL_WAS_ALLOWED';
+  exception when sqlstate '42501' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'STAFF_BOOKING_UPDATE_FORBIDDEN' then raise; end if;
+  end;
+
+  begin
+    perform public.reschedule_booking(
+      '10000000-0000-0000-0000-000000000001',assigned_booking,'2027-01-25 13:00+00');
+    raise exception 'STAFF_RESCHEDULE_WAS_ALLOWED';
+  exception when sqlstate '42501' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'STAFF_BOOKING_UPDATE_FORBIDDEN' then raise; end if;
+  end;
+
+  perform public.complete_booking(
+    '10000000-0000-0000-0000-000000000001',assigned_booking);
+
+  begin
+    perform public.complete_booking(
+      '10000000-0000-0000-0000-000000000001',other_booking);
+    raise exception 'STAFF_COMPLETED_UNASSIGNED_BOOKING';
+  exception when sqlstate '42501' then
+    get stacked diagnostics msg = message_text;
+    if msg <> 'STAFF_CAN_ONLY_COMPLETE_ASSIGNED_BOOKINGS' then raise; end if;
+  end;
+end $;
+
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $
 declare new_id uuid; owner_count integer;
 begin
   new_id := public.create_tenant_for_current_user('New Pilot Salon','new-pilot-salon');
