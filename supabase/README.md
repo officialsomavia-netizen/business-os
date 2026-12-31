@@ -33,13 +33,13 @@ Migrations are applied in filename order from `supabase/migrations/`. Treat migr
 - Business hours, salon capacity, and same-staff overlap are enforced in the database.
 - Booking creation, rescheduling, cancellation, and explicit completion write append-only audit events in the same transaction.
 - Completion is a dedicated RPC: owners/managers can complete tenant bookings; staff can complete only bookings assigned to their linked staff profile.
-- A database update guard independently enforces this boundary: staff cannot cancel or reschedule bookings through SECURITY DEFINER RPCs or update appointment rows outside the assigned-booking completion transition.
+- Database insert/update guards independently enforce staff scope: staff can create bookings only for their linked profile, cannot cancel or reschedule, and can complete only their assigned bookings. These guards also apply inside SECURITY DEFINER RPCs.
 - A tenant cannot lose its final active owner through membership deletion, demotion, or suspension.
 - Booking validation takes a transaction-scoped per-tenant advisory lock to serialize competing writes.
 
 ## Integration tests
 
-GitHub Actions applies every migration to a disposable PostgreSQL 16 instance with a minimal Supabase Auth shim, then runs `supabase/tests/rls_and_booking.sql`. Tests cover tenant read/write isolation, direct-write denial, server-derived prices/durations, protein spacing and rescheduling, capacity, cancellations, business hours, staff eligibility, pricing boundaries, audit writes, tenant bootstrap, and staff denial tests for cancel/reschedule plus assigned-only completion.
+GitHub Actions applies every migration to a disposable PostgreSQL 16 instance with a minimal Supabase Auth shim, then runs `supabase/tests/rls_and_booking.sql`. Tests cover tenant read/write isolation, direct-write denial, server-derived prices/durations, protein spacing and rescheduling, capacity, cancellations, business hours, staff eligibility, pricing boundaries, audit writes, tenant bootstrap, and staff denial tests for cross-staff booking creation, cancel and reschedule, plus assigned-only completion.
 
 Run the same disposable SQL test manually only against a throwaway PostgreSQL database after applying the migrations:
 
