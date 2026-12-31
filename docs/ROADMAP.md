@@ -257,3 +257,15 @@ A passing build is necessary but not sufficient. A green CI pipeline does not pr
 - Phase completion is based on acceptance evidence, not calendar dates or code presence.
 
 **North-star outcome:** a business owner can subscribe, configure their business, invite staff, operate daily workflows securely, understand performance, get support, and leave with their data—without developer intervention.
+
+
+## 7. Verified progress — 2026-12-31
+
+- Disposable PostgreSQL 16 integration suite passed on commit `331e214b`, including tenant isolation, booking invariants, staff create/cancel/reschedule/complete boundaries, and independent-session protein booking serialization.
+- Customer deletion is now restricted to owners/managers in migration `20261231000400_customer_permissions.sql`; a staff-denial test was added and passed in the PostgreSQL run on commit `6a43e33d`.
+- The pilot save handler in `docs/app.html` no longer reloads server data automatically after a failed optimistic update; it preserves the pending in-memory snapshot instead. This is a loss-prevention improvement, not a complete conflict-resolution workflow.
+- Documentation and the latest CI run are being rechecked after the customer-permission test and README update.
+
+**Important unverified boundary:** repository search found no migration defining the live pilot's `app_data` table or its RLS policies. The live Supabase policy, deployed migration state, and real-browser save/conflict behavior therefore remain unverified. Do not infer production isolation from the separate relational foundation tests.
+
+**Next required execution:** establish the live `app_data` schema/RLS and deployed migration state through authorized database access; complete a safe save-conflict recovery path; then map each live pilot workflow to the relational API without switching the current user to the separate `web/` client.
