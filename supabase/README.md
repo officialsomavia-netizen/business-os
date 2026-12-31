@@ -31,7 +31,8 @@ Migrations are applied in filename order from `supabase/migrations/`. Treat migr
 - Protein duration is bounded to 120–240 minutes and protein starts must be at least six hours apart across the entire tenant, regardless of employee.
 - Staff must be active; where a service has explicit skill assignments, only assigned staff can perform it.
 - Business hours, salon capacity, and same-staff overlap are enforced in the database.
-- Booking creation, rescheduling, and cancellation write append-only audit events in the same transaction.
+- Booking creation, rescheduling, cancellation, and explicit completion write append-only audit events in the same transaction.
+- Completion is a dedicated RPC: owners/managers can complete tenant bookings; staff can complete only bookings assigned to their linked staff profile.
 - A tenant cannot lose its final active owner through membership deletion, demotion, or suspension.
 - Booking validation takes a transaction-scoped per-tenant advisory lock to serialize competing writes.
 
