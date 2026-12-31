@@ -313,7 +313,7 @@ where id='30000000-0000-0000-0000-000000000001';
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-do $
+do $stafftest$
 declare assigned_booking uuid; other_booking uuid; msg text;
 begin
   assigned_booking := public.create_booking(
@@ -326,12 +326,12 @@ begin
     '2027-01-25 12:00+00');
   perform set_config('test.assigned_booking',assigned_booking::text,false);
   perform set_config('test.other_booking',other_booking::text,false);
-end $;
+end $stafftest$
 
 reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
-do $
+do $stafftest$
 declare assigned_booking uuid; other_booking uuid; msg text;
 begin
   assigned_booking := current_setting('test.assigned_booking')::uuid;
@@ -377,12 +377,12 @@ begin
     get stacked diagnostics msg = message_text;
     if msg <> 'STAFF_CAN_ONLY_COMPLETE_ASSIGNED_BOOKINGS' then raise; end if;
   end;
-end $;
+end $stafftest$
 
 reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
-do $
+do $stafftest$
 declare new_id uuid; owner_count integer;
 begin
   new_id := public.create_tenant_for_current_user('New Pilot Salon','new-pilot-salon');
