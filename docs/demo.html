@@ -15,53 +15,82 @@ label{display:block;margin-bottom:8px}input,select,button{font:inherit;width:100
 button{background:var(--sage);color:#fff;width:auto;min-width:80px}.row{display:flex;gap:8px;flex-wrap:wrap}
 [hidden]{display:none!important}
 #msg{color:var(--bad);font-weight:600;margin:8px 0;white-space:pre-line}small{opacity:.8}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}nav button{min-width:auto;white-space:nowrap}nav .on{background:var(--gold);color:#14251D}.chk{display:inline-flex;gap:4px;margin-inline-end:10px}.chk input{width:auto}
 </style></head><body>
 <header><b>صالون نهيلة — Business OS</b><br><small>نسخة تجريبية: ما تدخلش معلومات زبناء حقيقيين</small></header>
-<main>
-<div id="msg" role="alert"></div>
-<form id="cf"><b>زبون جديد</b><label>الاسم <input id="cn" required></label><label>الهاتف <input id="cp" inputmode="tel" required></label><button>زيد الزبون</button></form>
-<form id="bf"><b id="bt">حجز جديد</b>
-<label>الزبون <select id="c" required></select></label><label>الخدمة <select id="s"></select></label>
-<label id="dl">مدة البروتين بالدقائق <input id="d" type="number" min="120" max="240" value="120"></label>
-<label>الموظفة/الموظف <select id="e"></select></label>
-<label>اليوم <input id="day" type="date" required></label><label>الساعة <input id="h" type="time" value="12:00" required></label>
-<div class="row"><button>سجّل الحجز</button><button type="button" id="no" hidden>رجوع</button></div></form>
-<label>مواعيد يوم <input id="view" type="date"></label><div id="list"></div>
-<button id="reset">مسح بيانات التجربة</button>
-</main>
+<main><nav id="nav"></nav><div id="msg" role="alert"></div><div id="v"></div></main>
 <script>
-const SV=[['قص الشعر',20,60],['صباغة',150,60],['بروتين (ابتداءً من)',1000,120],['حواجب',20,60],['إزالة شعر الشارب',15,60],['ماشيطا',250,60],['تيفران',50,60]],TEAM=['نهيلة','سعيدة','دعاء','مالك'],$=i=>document.getElementById(i);
-const fresh=()=>({c:[['زبونة تجريبية','0600000000']],a:[]});
-let db=fresh(),edit=null,ask=null;
-try{db=JSON.parse(localStorage.bos)||db}catch(x){}
-const keep=()=>{try{localStorage.bos=JSON.stringify(db)}catch(x){}};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
-const n=new Date(),today=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);
-const opt=l=>l.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');
-const mins=t=>t.split(':').reduce((h,m)=>h*60+ +m);
-function check(b){const s=mins(b.h),e=s+b.d;
-if(b.s==2&&!(b.d>=120&&b.d<=240))return'مدة البروتين بين 120 و240 دقيقة';
-if(s<720||e>1380)return'الموعد خاصو يكون بين 12:00 و23:00';
-const live=db.a.filter((a,i)=>i!==edit&&!a.x),over=live.filter(a=>a.day==b.day&&mins(a.h)<e&&mins(a.h)+a.d>s);
-if(over.some(a=>a.e==b.e))return'هاد الشخص عندو موعد فنفس الوقت';
-const at=a=>Date.parse(a.day+'T'+a.h+'Z');
-if(b.s==2&&live.some(a=>a.s==2&&Math.abs(at(a)-at(b))<216e5))return'خاص 6 ساعات على الأقل بين بداية مواعيد البروتين';
-if([s,...over.map(a=>mins(a.h)).filter(x=>x>s)].some(p=>over.filter(a=>mins(a.h)<=p&&p<mins(a.h)+a.d).length>=2))return'الصالون عامر: جوج زبناء فنفس الوقت'}
-function draw(){const c=$('c').value;$('c').innerHTML=opt(db.c.map(x=>x[0]+' — '+x[1]));if(c)$('c').value=c;
-$('dl').hidden=$('s').value!=2;$('no').hidden=edit===null;$('bt').textContent=edit===null?'حجز جديد':'تعديل الحجز';
-const l=db.a.map((a,i)=>[a,i]).filter(([a])=>a.day==$('view').value).sort((x,y)=>x[0].h.localeCompare(y[0].h));
-$('list').innerHTML=l.map(([a,i])=>`<div class="card"><b>${a.h} — ${esc(db.c[a.c][0])}</b><br>${SV[a.s][0]} • ${TEAM[a.e]} • ${a.d} دقيقة • ${SV[a.s][1]} DH<br>${a.x?'ملغي':`مسجل<div class="row"><button data-e="${i}">بدّل</button><button data-x="${i}">${ask===i?'أكد الإلغاء':'إلغي'}</button></div>`}</div>`).join('')||'<div class="card">ما كاين حتى موعد فهاد النهار.</div>'}
-$('s').innerHTML=opt(SV.map(x=>x[0]));$('e').innerHTML=opt(TEAM);$('day').value=$('view').value=today;
-$('s').onchange=$('view').onchange=draw;
-$('cf').onsubmit=ev=>{ev.preventDefault();const p=$('cp').value.replace(/\D/g,'').replace(/^212/,'0');
-let m=p.length<9?'رقم الهاتف ناقص':db.c.some(x=>x[1]==p)?'هاد الرقم مسجل من قبل':'';
-if(!m){db.c.push([$('cn').value.trim(),p]);keep();ev.target.reset();draw();$('c').value=db.c.length-1}$('msg').textContent=m||'✓ تزاد الزبون';scrollTo(0,0)};
-$('bf').onsubmit=ev=>{ev.preventDefault();const s=+$('s').value,b={c:+$('c').value,s,e:+$('e').value,day:$('day').value,h:$('h').value,d:s==2?+$('d').value:SV[s][2]},m=check(b);
-if(!m){if(edit===null)db.a.push(b);else db.a[edit]=b;edit=null;keep();$('view').value=b.day;draw()}$('msg').textContent=m||'✓ تسجل الحجز';scrollTo(0,0)};
-$('no').onclick=()=>{edit=null;draw()};
-$('list').onclick=ev=>{const d=ev.target.dataset;
-if(d.e){edit=+d.e;const a=db.a[edit];for(const k of['c','s','e','d','day','h'])$(k).value=a[k];draw();scrollTo(0,0)}
-if(d.x){const i=+d.x;if(ask===i){db.a[i].x=1;ask=null;if(edit===i)edit=null;keep()}else ask=i;draw()}};
-$('reset').onclick=()=>{db=fresh();edit=ask=null;keep();draw();$('msg').textContent='تمسحات بيانات التجربة';scrollTo(0,0)};
+const $=i=>document.getElementById(i),DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],ST={w:'فالانتظار',c:'مأكد',d:'سالا',n:'ما جاش',x:'ملغي'};
+const fresh=()=>({c:[{name:'زبونة تجريبية',phone:'0600000000',notes:''}],a:[],
+s:[['قص الشعر',20,60],['صباغة',150,60],['بروتين',1000,120,1],['حواجب',20,60],['إزالة شعر الشارب',15,60],['ماشيطا',250,60],['تيفران',50,60]].map(([name,price,dur,p])=>({name,price,dur,p:!!p,on:true})),
+t:['نهيلة','سعيدة','دعاء','مالك'].map(name=>({name,sk:[0,1,2,3,4,5],off:[],on:true})),
+g:{open:'12:00',close:'23:00',cap:2,off:[]},i:[{name:'شامبو (مثال)',qty:20,cost:80,min:5}],x:[]});
+let db=fresh(),tab='h',edit=null,q='';
+try{db={...db,...JSON.parse(localStorage.bos2)}}catch(x){}
+const keep=()=>{try{localStorage.bos2=JSON.stringify(db)}catch(x){}};
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const n=new Date(),today=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);let view=today;
+const mins=t=>t.split(':').reduce((h,m)=>h*60+ +m,0),at=a=>Date.parse(a.day+'T'+a.h+'Z');
+const say=m=>{$('msg').textContent=m;scrollTo(0,0)};
+const inp=(id,label,val='',type='text',extra='required')=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
+const sel=(id,label,list,val)=>`<label>${label}<select id="${id}">${list.map(([v,t])=>`<option value="${v}" ${v==val?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+const boxes=(name,list,on)=>list.map(([v,t])=>`<label class="chk"><input type="checkbox" name="${name}" value="${v}" ${on.includes(v)?'checked':''}>${esc(t)}</label>`).join('');
+const picked=k=>[...document.querySelectorAll(`[name=${k}]:checked`)].map(x=>+x.value);
+const days=DAYS.map((d,i)=>[i,d]);
+const form=(title,inner)=>`<form id="f"><b>${title}</b>${inner}<div class="row"><button>سجّل</button>${edit!==null?'<button type="button" data-back="1">رجوع</button>':''}</div></form>`;
+const card=(html,i,label='بدّل')=>`<div class="card">${html}<div class="row"><button data-e="${i}">${label}</button></div></div>`;
+function check(b){const s=mins(b.h),e=s+b.d,g=db.g,t=db.t[b.t],wd=new Date(b.day+'T00:00Z').getUTCDay(),bad=[];
+if(!t.sk.includes(b.s))return{hard:'هاد الخدمة ما مكلفش بيها '+t.name+' (شوف صفحة الفريق)'};
+if(db.s[b.s].p&&!(b.d>=120&&b.d<=240))return{hard:'مدة البروتين بين 120 و240 دقيقة'};
+if(g.off.includes(wd)||t.off.includes(wd))bad.push('نهار العطلة');
+if(s<mins(g.open)||e>mins(g.close))bad.push('خارج أوقات الخدمة');
+const live=db.a.filter((a,i)=>i!==edit&&a.st!='x'),over=live.filter(a=>a.day==b.day&&mins(a.h)<e&&mins(a.h)+a.d>s);
+if(over.some(a=>a.t==b.t))bad.push('عندو موعد آخر فنفس الوقت');
+if(db.s[b.s].p&&live.some(a=>db.s[a.s].p&&Math.abs(at(a)-at(b))<216e5))bad.push('خاص 6 ساعات بين بداية مواعيد البروتين');
+if([s,...over.map(a=>mins(a.h)).filter(x=>x>s)].some(p=>over.filter(a=>mins(a.h)<=p&&p<mins(a.h)+a.d).length>=g.cap))bad.push('الصالون عامر');
+return{soft:bad.join('، ')}}
+let logged=false;
+function draw(){
+let auth=false;try{auth=!!sessionStorage.in}catch(x){auth=logged}
+if(!auth){$('nav').innerHTML='';$('v').innerHTML='<form id="f"><b>تسجيل الدخول</b><p>للتجربة: nahila / 1234</p>'+inp('u','المستخدم')+inp('pw','كلمة السر','','password')+'<button>دخول</button></form>';$('f').onsubmit=e=>{e.preventDefault();if($('u').value.trim().toLowerCase()!='nahila'||$('pw').value!='1234')return say('المعلومات غالطة');logged=true;try{sessionStorage.in=1}catch(x){}say('');draw()};return}
+$('nav').innerHTML=[['h','الرئيسية'],['a','المواعيد'],['c','الزبناء'],['s','الخدمات'],['t','الفريق'],['i','المخزون'],['x','المصاريف'],['g','الإعدادات']].map(([k,l])=>`<button data-tab="${k}" class="${k==tab?'on':''}">${l}</button>`).join('');
+let h='';const x=edit!==null&&tab!='g'?db[tab][edit]:null;
+if(tab=='a'){const list=db.a.map((a,i)=>[a,i]).filter(([a])=>a.day==view).sort((p,r)=>p[0].h.localeCompare(r[0].h)),act=list.filter(([a])=>a.st!='x'&&a.st!='n');
+h=`<div class="card">عدد المواعيد: ${act.length} • المداخيل المتوقعة: ${act.reduce((m,[a])=>m+a.price,0)} DH</div>`+form(x?'تعديل الموعد':'حجز جديد',
+sel('c','الزبون',db.c.map((c,i)=>[i,c.name+' — '+c.phone]),x?.c)+sel('s','الخدمة',db.s.map((s,i)=>[i,s.name]).filter(([i])=>db.s[i].on||x?.s==i),x?.s)+`<div id="dl">${inp('d','مدة البروتين بالدقائق',x?.d||120,'number','')}</div>`+sel('t','الموظف',db.t.map((t,i)=>[i,t.name]).filter(([i])=>db.t[i].on||x?.t==i),x?.t)+inp('day','اليوم',x?.day||view,'date')+inp('h','الساعة',x?.h||db.g.open,'time')+(x?inp('price','الثمن النهائي (DH)',x.price,'number'):'')+inp('why','سبب تجاوز المالكة (غير إلا ترفض الحجز)','','text',''))+
+inp('view','مواعيد يوم',view,'date')+(list.map(([a,i])=>`<div class="card"><b>${a.h} — ${esc(db.c[a.c].name)}</b><br>${esc(db.s[a.s].name)} • ${esc(db.t[a.t].name)} • ${a.d} دقيقة • ${a.price} DH<br>${ST[a.st]}${a.why?' • تجاوز: '+esc(a.why):''}${a.st=='x'?'':`<div class="row"><button data-e="${i}">بدّل</button>${['c','d','n','x'].map(k=>`<button data-st="${k}" data-i="${i}">${ST[k]}</button>`).join('')}</div>`}</div>`).join('')||'<div class="card">ما كاين حتى موعد.</div>')}
+if(tab=='c')h=form(x?'تعديل الزبون':'زبون جديد',inp('name','الاسم',x?.name)+inp('phone','الهاتف',x?.phone,'tel')+inp('notes','ملاحظات',x?.notes,'text',''))+inp('q','قلّب بالاسم أو الهاتف',q,'search','')+db.c.map((c,i)=>[c,i]).filter(([c])=>(c.name+c.phone).includes(q)).map(([c,i])=>card(`<b>${esc(c.name)}</b> — ${esc(c.phone)}<br>${esc(c.notes)}<br><small>${db.a.filter(a=>a.c==i).map(a=>a.day+' '+esc(db.s[a.s].name)+' ('+ST[a.st]+')').join('<br>')||'ما عندو حتى موعد'}</small>`,i)).join('');
+if(tab=='s')h=form(x?'تعديل الخدمة':'خدمة جديدة',inp('name','السمية',x?.name)+inp('price','الثمن (DH)',x?.price,'number','required min="0"')+(x?.p?'<small>البروتين: المدة كتختار فالحجز</small>':inp('dur','المدة (دقيقة)',x?.dur||60,'number','required min="5"'))+boxes('on',[[1,'خدامة']],!x||x.on?[1]:[]))+db.s.map((s,i)=>card(`<b>${esc(s.name)}</b> — ${s.price} DH • ${s.p?'120–240':s.dur} دقيقة ${s.on?'':'• موقفة'}`,i)).join('');
+if(tab=='t')h=form(x?'تعديل الموظف':'موظف جديد',inp('name','السمية',x?.name)+'<p>الخدمات:</p>'+boxes('sk',db.s.map((s,i)=>[i,s.name]),x?.sk||[])+'<p>العطلة:</p>'+boxes('off',days,x?.off||[])+'<p></p>'+boxes('on',[[1,'خدام']],!x||x.on?[1]:[]))+db.t.map((t,i)=>card(`<b>${esc(t.name)}</b> ${t.on?'':'• موقف'}<br><small>${t.sk.map(k=>esc(db.s[k].name)).join('، ')}</small>`,i)).join('');
+if(tab=='g')h=form('الإعدادات',inp('open','الفتح',db.g.open,'time')+inp('close','السد',db.g.close,'time')+inp('cap','شحال من زبون فنفس الوقت',db.g.cap,'number','required min="1"')+'<p>أيام العطلة:</p>'+boxes('off',days,db.g.off))+'<button data-reset="1">مسح بيانات التجربة</button>';
+if(tab=='h'){const t=db.a.filter(a=>a.day==today),sum=l=>l.reduce((m,a)=>m+a.price,0),month=today.slice(0,7),card2=(k,v)=>`<div class="card">${k}<br><b>${v}</b></div>`;
+h=card2('مواعيد اليوم',t.filter(a=>a.st!='x').length)+Object.entries(ST).map(([k,l])=>card2(l,t.filter(a=>a.st==k).length)).join('')+card2('مداخيل اليوم (المواعيد اللي سالات)',sum(t.filter(a=>a.st=='d'))+' DH')+card2('المتوقع اليوم',sum(t.filter(a=>a.st!='x'&&a.st!='n'))+' DH')+card2('مصاريف الشهر',db.x.filter(e=>e.day.startsWith(month)).reduce((m,e)=>m+e.amount,0)+' DH')+card2('المواعيد الجاية',db.a.filter(a=>a.day>=today&&(a.st=='w'||a.st=='c')).sort((p,r)=>at(p)-at(r)).slice(0,5).map(a=>a.day+' '+a.h+' — '+esc(db.c[a.c].name)).join('<br>')||'ما كاين والو')+card2('مخزون قليل',db.i.filter(i=>i.qty<=i.min).map(i=>esc(i.name)+': '+i.qty).join('<br>')||'كلشي مزيان')}
+if(tab=='i')h=form(x?'تعديل السلعة':'سلعة جديدة',inp('name','السمية',x?.name)+inp('qty','الكمية',x?.qty,'number','required min="0"')+inp('cost','ثمن الوحدة (DH)',x?.cost,'number','required min="0"')+inp('min','نبهني ملي توصل لـ',x?.min??5,'number','required min="0"'))+db.i.map((i,k)=>card(`<b>${esc(i.name)}</b> — ${i.qty} وحدة • ${i.cost} DH`,k)).join('');
+if(tab=='x')h=form(x?'تعديل المصروف':'مصروف جديد',inp('name','على شنو',x?.name)+inp('amount','المبلغ (DH)',x?.amount,'number','required min="0"')+inp('day','اليوم',x?.day||today,'date'))+db.x.map((e,k)=>card(`${e.day} — ${esc(e.name)} — <b>${e.amount} DH</b>`,k)).join('');
+$('v').innerHTML=h;
+if(tab=='a'){const f=()=>$('dl').hidden=!db.s[$('s').value].p;$('s').onchange=f;f();$('view').onchange=e=>{view=e.target.value;draw()}}
+if(tab=='c')$('q').onchange=e=>{q=e.target.value;draw()};
+if($('f'))$('f').onsubmit=save}
+function save(ev){ev.preventDefault();const v=i=>$(i).value.trim();let o;
+if(tab=='a'){const s=+v('s'),old=edit!==null?db.a[edit]:null;
+o={c:+v('c'),s,t:+v('t'),day:v('day'),h:v('h'),d:db.s[s].p?+v('d'):old&&old.s==s?old.d:db.s[s].dur,st:old?old.st:'w',price:old&&(old.s==s||+v('price')!=old.price)?+v('price'):db.s[s].price};
+const moved=!old||['s','t','day','h','d'].some(k=>old[k]!=o[k]),r=moved?check(o):{},why=v('why');
+if(r.hard)return say(r.hard);if(r.soft&&why.length<5)return say(r.soft+'\nإلا بغات المالكة تتجاوز، كتب السبب (5 حروف على الأقل).');
+if(r.soft)o.why=why;else if(!moved&&old.why)o.why=old.why;view=o.day}
+if(tab=='c'){o={name:v('name'),phone:v('phone').replace(/\D/g,'').replace(/^212/,'0'),notes:v('notes')};
+if(o.phone.length<9)return say('رقم الهاتف ناقص');if(db.c.some((c,i)=>i!==edit&&c.phone==o.phone))return say('هاد الرقم مسجل من قبل')}
+if(tab=='s'){const p=!!db.s[edit]?.p;o={name:v('name'),price:+v('price'),dur:p?120:+v('dur'),p,on:picked('on').length>0}}
+if(tab=='t')o={name:v('name'),sk:picked('sk'),off:picked('off'),on:picked('on').length>0};
+if(tab=='i')o={name:v('name'),qty:+v('qty'),cost:+v('cost'),min:+v('min')};
+if(tab=='x')o={name:v('name'),amount:+v('amount'),day:v('day')};
+if(tab=='g'){if(v('open')>=v('close'))return say('وقت السد خاصو يكون من بعد الفتح');db.g={open:v('open'),close:v('close'),cap:+v('cap'),off:picked('off')}}
+else if(edit===null)db[tab].push(o);else db[tab][edit]=o;
+edit=null;keep();draw();say('✓ تسجل')}
+document.querySelector('main').onclick=e=>{const d=e.target.dataset;
+if(d.tab){tab=d.tab;edit=null;draw();say('')}
+if(d.e){edit=+d.e;draw();say('')}
+if(d.back){edit=null;draw();say('')}
+if(d.st){if(d.st=='x'&&e.target.textContent!='أكد الإلغاء'){e.target.textContent='أكد الإلغاء';return}db.a[d.i].st=d.st;edit=null;keep();draw()}
+if(d.reset){if(e.target.textContent!='أكد المسح'){e.target.textContent='أكد المسح';return}db=fresh();keep();draw();say('تمسحات')}};
 draw();
 </script></body></html>
